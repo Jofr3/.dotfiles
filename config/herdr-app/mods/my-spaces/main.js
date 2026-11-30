@@ -6,7 +6,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand } from "herdr";
+import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, home } from "herdr";
 import { TYPE, RADIUS, SIZE, TRANSPARENT, findNode, isNarrow, alpha, selectedMetaColor, focusBorder, statusColor, dot, iconBtn, sectionHeader } from "./ui.js";
 
 // Switches space and its remembered side panel together, so the panel doesn't flash.
@@ -197,8 +197,30 @@ export default class Spaces extends View {
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
     this.syncColors();
+    this.keepOnePerMachine(now, sp);
     this.ordered(true);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
+  }
+
+  // Every reachable machine keeps a space: closing its last one, or a machine
+  // coming back with none, opens one in that machine's home. Waits a moment
+  // after a machine turns ready so its spaces have arrived, asks once per 10s,
+  // and gives the screen back to the space that was shown.
+  keepOnePerMachine(now, sp) {
+    this.readySince ??= {};
+    this.opened ??= {};
+    for (const m of machines()) {
+      const key = m.name ?? "";
+      if (m.layout !== "ready") { delete this.readySince[key]; continue; }
+      this.readySince[key] ??= now;
+      if (now - this.readySince[key] < 2500) continue;
+      if (sp.some((s) => (s.machine ?? null) === m.name)) { delete this.opened[key]; continue; }
+      if (now - (this.opened[key] ?? 0) < 10000) continue;
+      this.opened[key] = now;
+      const shownBefore = sp.find((s) => s.active)?.id;
+      run("space.new", m.name ? { machine: m.name } : { machine: "", folder: home() });
+      if (shownBefore) run("space.select", { id: shownBefore });
+    }
   }
 
   // Places whose git could have changed: new ones (a new space, a cd), where a

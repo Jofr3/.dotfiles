@@ -54,6 +54,7 @@ async function fetchClaude() {
       "User-Agent": "claude-code/2.0",
     },
   });
+  if (res.status === 401) return { error: "Token expired: run /login in Claude Code" };
   if (!res.ok) return { error: `HTTP ${res.status}` };
   const data = await res.json();
   return {

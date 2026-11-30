@@ -55,7 +55,9 @@
           echo "usage: secret-edit NAME" >&2
           return 1
         end
-        set -l file "${repoSecrets}/$argv[1].age"
+        # Accept NAME, NAME.age or a path such as secrets/NAME.age.
+        set -l name (path basename -- $argv[1] | string replace -r '\.age$' "")
+        set -l file "${repoSecrets}/$name.age"
         set -l tmp (mktemp -p "$XDG_RUNTIME_DIR")
         if test -e "$file"
           ${age} -d -i "${keyFile}" -o "$tmp" "$file"; or begin; rm -f "$tmp"; return 1; end

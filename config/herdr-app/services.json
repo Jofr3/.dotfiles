@@ -52,6 +52,17 @@
         "tsPort": "",
         "tailscale": false
       }
+    ],
+    "remote:/home/jofre/projects/lectio": [
+      {
+        "id": "svc_mx2zc412",
+        "name": "dev",
+        "command": "npm run dev",
+        "nix": "auto",
+        "port": "",
+        "tsPort": "",
+        "tailscale": true
+      }
     ]
   }
 }

@@ -4,6 +4,7 @@
   "model": "Gemini 4 Neon (Medium)",
   "toolPermission": "always-proceed",
   "trustedWorkspaces": [
-    "/home/jofre/projects/colorless"
+    "/home/jofre/projects/colorless",
+    "/home/jofre/.dotfiles/config/herdr-app"
   ]
 }

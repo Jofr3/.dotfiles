@@ -531,7 +531,7 @@ export default class Spaces extends View {
 
   row({ w, i, g, tree }, t, disambig = "") {
     const on = w.active;
-    const kbdFocus = this.cursor === w.id;
+    const kbdFocus = this.cursor === w.id && this.handle.is_focused();
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex((s) => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi5";
@@ -602,7 +602,7 @@ export default class Spaces extends View {
   }
 
   compact({ w }, t, disambig = "") {
-    const kbdFocus = this.cursor === w.id;
+    const kbdFocus = this.cursor === w.id && this.handle.is_focused();
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi5";
     const baseColor = color.startsWith("#") ? color : (t[color] ?? t.ansi5);

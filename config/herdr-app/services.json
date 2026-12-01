@@ -93,6 +93,15 @@
         "port": "",
         "tsPort": "",
         "tailscale": false
+      },
+      {
+        "id": "svc_mx4qthwk",
+        "name": "mercatdelclot:ios",
+        "command": "npm run mercatdelclot:ios",
+        "nix": "off",
+        "port": "",
+        "tsPort": "",
+        "tailscale": false
       }
     ]
   }

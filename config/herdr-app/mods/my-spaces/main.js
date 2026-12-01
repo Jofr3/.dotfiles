@@ -7,7 +7,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, home } from "herdr";
-import { TYPE, RADIUS, SIZE, TRANSPARENT, findNode, isNarrow, alpha, selectedMetaColor, focusBorder, statusColor, dot, iconBtn, sectionHeader } from "./ui.js";
+import { TYPE, RADIUS, SIZE, TRANSPARENT, findNode, isNarrow, alpha, selectedMetaColor, focusBorder, statusColor, dot, sectionHeader } from "./ui.js";
 
 // Switches space and its remembered side panel together, so the panel doesn't flash.
 // The memory ("panel.bySpace") is kept by my-tabs; this is its goToSpace.
@@ -435,7 +435,7 @@ export default class Spaces extends View {
       const parts = cwd.replace(/\/+$/, "").split("/").filter(Boolean);
       return parts.length >= 2 ? parts[parts.length - 2] : "";
     };
-    const draw = (r) => [collapsed ? this.compact(r, t, hintFor(r.w)) : this.row(r, t, hintFor(r.w))];
+    const draw = (r) => [collapsed ? this.compact(r, t, hintFor(r.w)) : this.row(r, t)];
     const loading = (m) => this.isLoading(m);
     const loadingRow = (m) => div().id(`machine-loading-${m ?? "local"}`).h(SIZE.row).flex_none().px(8).text_size(TYPE.sub).text_color(t.muted).child(collapsed ? "…" : "Loading…");
     const machineNames = this.visibleMachines(rows);
@@ -465,7 +465,6 @@ export default class Spaces extends View {
       const folded = this.folded.has(m);
       const hovered = this.hoveredMachine === mKey;
       const rightEl = h_flex().gap(4).flex_none().items_center()
-        .when(!connected && !rebuilt, (el) => el.child(div().text_size(TYPE.meta).text_color(t.dim).child((machine?.state ?? "offline").replace(/_/g, " "))))
         .when(rebuilt, (el) => el.child(h_flex().gap(3).items_center().text_size(TYPE.meta)
           .child(div().max_w(120).truncate().child(repair?.error || "rebuilt ·"))
           .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)
@@ -483,7 +482,7 @@ export default class Spaces extends View {
         open: !folded,
         label: m ?? "This computer",
         statusDot: !rebuilt ? (connected ? (m ? dot(t, "ok", { size: 5 }) : null) : dot(t, "error", { size: 5 })) : null,
-        right: (!connected || rebuilt || hovered) ? rightEl : null,
+        right: (rebuilt || (connected && hovered)) ? rightEl : null,
         onToggle: (_e, cx) => {
           this.folded.has(m) ? this.folded.delete(m) : this.folded.add(m);
           localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
@@ -508,15 +507,10 @@ export default class Spaces extends View {
     });
   }
 
-  // Only what's unusual, after the name: "herdr · spike ↑2 ↓1". The repo or
-  // branch goes when the name already says it (a worktree is named after its branch),
-  // and master/main go: nearly every space is on one.
-  gitTail(g, tree, name, t, selected, disambig = "") {
-    const raw = g?.branch ?? "detached";
-    const same = (a) => a.toLowerCase() === name.toLowerCase();
-    const branch = g ? (same(raw) || raw === "master" || raw === "main" ? "" : raw) : "";
-    const repo = g ? (tree || same(g.name) ? "" : g.name) : "";
-    const where = [disambig && disambig !== repo && disambig !== branch ? disambig : "", repo, branch].filter(Boolean).join(" \u00b7 ");
+  // After the name: the branch it's on now, whatever it is (with its icon), and
+  // ahead/behind: "⑂ spike ↑2 ↓1". No folder or repo.
+  gitTail(g, t, selected) {
+    const branch = g ? g.branch ?? "detached" : "";
     return h_flex()
       .flex_1()
       .min_w(0)
@@ -525,12 +519,14 @@ export default class Spaces extends View {
       .items_center()
       .text_size(TYPE.meta)
       .text_color(selected ? selectedMetaColor(t) : t.dim)
-      .when(Boolean(where), (el) => el.child(div().min_w(0).truncate().child(where)))
+      .when(Boolean(branch), (el) => el.child(h_flex().min_w(0).gap(3).items_center()
+        .child(svg("mods/my-chrome/branch.svg").size(SIZE.iconSm).flex_none())
+        .child(div().min_w(0).truncate().child(branch))))
       .when((g?.ahead ?? 0) > 0, (el) => el.child(div().flex_none().text_color(statusColor(t, "ok")).child(`\u2191${g.ahead}`)))
       .when((g?.behind ?? 0) > 0, (el) => el.child(div().flex_none().text_color(statusColor(t, "error")).child(`\u2193${g.behind}`)));
   }
 
-  row({ w, i, g, tree }, t, disambig = "") {
+  row({ w, i, g, tree }, t) {
     const on = w.active;
     const kbdFocus = this.cursor === w.id && this.handle.is_focused();
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex((s) => s.id === this.pressed);
@@ -598,7 +594,7 @@ export default class Spaces extends View {
           .when(Boolean(tree), (el) => el.pl(20).child(svg("mods/my-chrome/branch.svg").size(SIZE.iconSm).text_color(t.muted)))
           .when(!tree, (el) => el.child(h_flex().size(18).flex_none().rounded(RADIUS.xs).bg(fill).items_center().justify_center().text_size(TYPE.meta).font_semibold().text_color(baseColor).child(avatarInitial(w.name))))
           .child(div().flex_shrink(0).max_w(150).truncate().text_color(on ? t.foreground : t.muted).when(on, (el) => el.font_medium()).child(w.name))
-          .child(g || disambig ? this.gitTail(g, tree, w.name, t, on, disambig) : div().flex_1()),
+          .child(g ? this.gitTail(g, t, on) : div().flex_1()),
       )
       .child(h_flex().gap(2).items_center().overflow_hidden()
         .children(this.tabIcons(w, t, this.panes, this.leads)));
@@ -731,13 +727,7 @@ export default class Spaces extends View {
     };
     return v_flex().id("spaces-root").track_focus(this.handle).on_key_down(onKey)
       .size_full().min_h(0).bg(t.chrome).text_size(TYPE.body)
-      .when(!collapsed, (el) => el.child(
-        h_flex().pl(14).pr(8).mt(6).h(SIZE.header).flex_none().gap(6).items_center()
-          .child(div().text_size(TYPE.sub).font_semibold().text_color(t.foreground).child("Spaces"))
-          .child(div().flex_1())
-          .child(iconBtn(t, "spaces-add", "mods/my-chrome/plus.svg", "New space", () => run("space.new", { machine: "" }))),
-      ))
-      .child(v_flex().flex_1().min_h(0).px(6).pb(6).when(collapsed, (el) => el.pt(6)).when(!collapsed, (el) => el.pt(4)).overflow_y_scrollbar().mode("always")
+      .child(v_flex().flex_1().min_h(0).px(6).pb(6).pt(6).overflow_y_scrollbar().mode("always")
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
         .on_mouse_up("middle", () => { this.middlePressed = null; })
         .children(items));

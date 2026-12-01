@@ -1,6 +1,6 @@
 ---
 name: herdr-app
-description: Drive the person's Herdr window (spaces, tabs, panes, layouts, mods) with the herdr-app CLI, and manage the project's dev services (the Services panel, services.json). Use whenever the person asks about the dev environment, a dev server, or any service or long-running command, by name or not, to start, stop, restart, kill, check, view logs of, expose or unexpose on Tailscale, edit (command, name, port, nix), add or remove it (e.g. "start the dev server", "stop the google ping", "restart dev", "turn on tailscale for the api", "change the dev command"), and before killing any process that might be a Herdr service. Also for showing, opening or customizing something in Herdr.
+description: Drive the person's Herdr window (spaces, tabs, panes, layouts, mods) with the herdr-app CLI, and manage the project's dev services (the Services panel, services.json). Use whenever the person asks to run, start, stop, restart, kill, check, view logs of, expose on Tailscale, edit, add or remove a project command that keeps running or takes a while: dev servers, running/installing an app on a device or emulator, watchers, package.json scripts, the dev environment, or any saved service (e.g. "start the dev server", "start the app on my android device", "stop the google ping", "restart dev", "turn on tailscale for the api", "change the dev command"). Also before running such a command in the background or killing a process that might be a Herdr service. Also for showing, opening or customizing something in Herdr.
 ---
 
 # herdr-app: drive the person's window
@@ -92,10 +92,15 @@ the screen.
 
 ## Dev environment and services
 
-The person's dev servers and long-running commands are **saved services**:
-the ones in the Services panel, stored in `~/.config/herdr-app/services.json`
-and keyed by project. Anything they ask about one goes through the `svc`
-helper. That includes start, stop, restart, status, logs, showing it,
+The person's dev servers and long-running commands are **services**: the
+ones in the Services panel. There are two kinds. **Saved services** are
+stored in `~/.config/herdr-app/services.json`, keyed by project. **package.json
+scripts** (id `pkg:<script>`, run as `npm run <script>`) the panel also
+lists and runs without saving. Running any project command that keeps going
+or takes a while counts: a dev server, `npm run <app>:android` to a device,
+a watcher, an emulator. So does anything you would otherwise start with
+`run_in_background` or watch with Monitor. Anything the person asks about one
+goes through the `svc` helper. That includes start, stop, restart, status, logs, showing it,
 Tailscale on/off, editing its command/name/port/nix setting, and adding or
 removing one. "Start the dev environment", "stop the google ping", "restart
 dev with --host", "expose the api on tailscale", "change the dev command to
@@ -131,8 +136,9 @@ Being inside a herdr-core terminal (`$HC_TERMINAL_ID` is set) is not enough.
 ```sh
 # running services
 $SVC status [NAME ...]             # state, exit code, terminal, port, URLs, tailscale
-$SVC start [NAME ...]              # start (no names: all); already running → restarted
-$SVC restart [NAME ...]            # restart (no names: the running ones)
+$SVC start [NAME ...]              # start (no names: all saved); already running → restarted
+$SVC start NAME --args 'A B'       # with extra arguments for this run (npm scripts get `--`)
+$SVC restart [NAME ...]            # restart (no names: the running ones; --args too)
 $SVC stop [NAME ...]               # stop and close their terminals (no names: all)
 $SVC logs NAME [--lines N]         # last N lines of output (default 80)
 $SVC show NAME                     # peek its terminal over the tab in the window
@@ -140,7 +146,7 @@ $SVC dock NAME                     # keep its terminal as a tab in the window
 $SVC tailscale NAME on|off         # expose/unexpose now and save it (--no-save: only now)
 
 # saved services (services.json)
-$SVC ls [--all]                    # this project's services (--all: every project)
+$SVC ls [--all]                    # saved services + package.json script names (--all: every project)
 $SVC add --command CMD [--name N] [FIELDS]
 $SVC edit NAME [--name NEW] [--command CMD] [FIELDS] [--restart]
 $SVC rm NAME                       # stops it if running, then deletes it
@@ -171,8 +177,17 @@ services when it closes.
   than your cwd, pass `--space <id>` (from `herdr-app ls`; remote ids look
   like `remote/sp…`) and/or `--folder <path on that machine>`, or
   `--project <services.json key>` (`/path` locally, `machine:/path` remote).
-- **Which services**: if the project has one service, or the person said
-  "everything", act on them all. If it has several and the request doesn't
+- **Which command**: match the request against `$SVC ls`, both saved services
+  and `package_json_scripts`. "Mercat del clot on android" is the
+  `mercatdelclot:android` script. Look at the script's body or the project's
+  helper scripts if you need to know which arguments it takes. Pass per-run
+  arguments (a device id, a flag) with `--args`. Don't save them into the
+  service unless the person wants them every time. Run prerequisite checks
+  (e.g. `adb devices` to find the device) normally first. `svc` already wraps
+  the command in `nix develop` when the project has a `flake.nix`, so don't
+  add it yourself.
+- **Which services**: if the project has one saved service, or the person
+  said "everything", act on them all. If it has several and the request doesn't
   make clear which (for example `dev` vs `dev:android`), pick the obvious main
   dev one(s) and mention the others, or ask when it's truly ambiguous.
 - **Edits**: `edit` saves right away. A running service keeps its old settings
@@ -188,8 +203,15 @@ services when it closes.
   isn't the Tailscale operator means the person must run
   `sudo tailscale set --operator=$USER` once. Pass that on; don't run sudo
   yourself. The status/start result gives the `https://…ts.net` URL.
-- **No saved services**: say so, list `$SVC ls --all`, and offer to add one
-  with `svc add`. Don't invent a command and start it without asking.
+- **A command that is neither saved nor a package.json script**: if it is
+  clearly what the person asked for (they gave the command, or the project's
+  docs name it), save it with `svc add --name <short name> --command '…'`,
+  start it, and tell them it is now a saved service (`svc rm` removes it).
+  If you would have to guess the command, ask first.
+- **package.json scripts**: start, stop, restart, status, logs, show and dock
+  work on them directly. `edit` or `tailscale` on one first saves it as a
+  service (the result shows `saved_as_service`). `rm` only removes saved
+  services.
 - **Start results**: `start`/`restart` watch for up to 8 s (`--wait N` to
   change that) and print each service's state and detected port. They exit 1
   if one quit with an error. In that case, look at `$SVC logs NAME` and

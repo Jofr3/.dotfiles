@@ -9,14 +9,19 @@ same services.json the panel reads. The panel therefore shows everything
 started here, detects ports, and kills a space's services when it closes.
 
 Services live in ~/.config/herdr-app/services.json, keyed by project:
-"<git root>" locally or "<machine>:<git root>" on another machine.
+"<git root>" locally or "<machine>:<git root>" on another machine. Like the
+panel, svc also offers the project's package.json scripts (id "pkg:<script>",
+command "npm run <script>"); they can be started, stopped etc. without saving,
+and `edit` or `tailscale` on one saves it to services.json first.
 NAME is a service's name (case-insensitive) or id.
 
 Running services (need the Herdr window, see `check`):
   svc check                         exit 0 if this terminal is shown in the Herdr app, else 2
   svc status [NAME ...]             state, exit code, terminal, port, URLs
-  svc start [NAME ...] [--wait S]   start (no names: all); restarts one already running
-  svc restart [NAME ...]            restart (no names: the running ones)
+                                    (no names: saved services + running scripts)
+  svc start [NAME ...] [--wait S]   start (no names: all saved); restarts one already running
+            [--args 'A B']          append arguments for this run (npm scripts get `--`)
+  svc restart [NAME ...] [--args …] restart (no names: the running ones)
   svc stop [NAME ...]               stop and close their terminals (no names: all running)
   svc logs NAME [--lines N]         print the last N lines of its output (default 80)
   svc show NAME                     peek its terminal over the current tab in the window
@@ -25,7 +30,8 @@ Running services (need the Herdr window, see `check`):
                                     that as the service's setting (--no-save: only now)
 
 Saved services (work anywhere):
-  svc ls [--all]                    this project's services (--all: every project)
+  svc ls [--all]                    this project's services and scripts (--all: every
+                                    project's saved services)
   svc add --command CMD [--name N] [FIELDS]
   svc edit NAME [--name NEW] [--command CMD] [FIELDS] [--restart]
   svc rm NAME                       stop it if running, then delete it
@@ -100,6 +106,8 @@ def save_project(key, services):
     except FileNotFoundError:
         data = {}
     projects = dict(data.get("projects") or {})
+    services = [{k: v for k, v in s.items() if k != "source"}
+                for s in services if s.get("source") != "package.json"]
     if services:
         projects[key] = services
     else:
@@ -222,8 +230,51 @@ def resolve(args, need_space):
                         best = (k, kr)
             if best:
                 key, root = best
+    saved = list(projects.get(key, []))
+    saved_cmds = {s.get("command", "").strip() for s in saved}
+    pkg = [s for s in package_scripts(root, machine) if s["command"] not in saved_cmds]
     return {"space": space.get("id"), "machine": machine, "root": root, "key": key,
-            "services": list(projects.get(key, [])), "projects": projects}
+            "services": saved + pkg, "saved": saved, "projects": projects}
+
+
+def package_scripts(root, machine):
+    path = os.path.join(root, "package.json")
+    try:
+        if machine:
+            r = sh(["hc", "exec", "--on", machine, "cat", path], check=False)
+            raw = r.stdout if r.returncode == 0 else ""
+        else:
+            raw = open(path).read()
+        scripts = json.loads(raw).get("scripts") or {}
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [{"id": f"pkg:{name}", "name": name, "command": f"npm run {name}", "nix": "auto",
+             "port": "", "tsPort": "", "tailscale": False, "source": "package.json"}
+            for name, cmd in scripts.items() if isinstance(cmd, str) and cmd.strip()]
+
+
+def is_pkg(svc):
+    return svc.get("source") == "package.json"
+
+
+def promote(svc, services):
+    """Save a package.json script as a real service (the panel's "Save" button)."""
+    if not is_pkg(svc):
+        return svc
+    new = {"id": new_id(), "name": svc["name"], "command": svc["command"], "nix": svc["nix"],
+           "port": "", "tsPort": "", "tailscale": False}
+    services.insert(services.index(svc), new)
+    services.remove(svc)
+    return new
+
+
+def with_args(svc, args):
+    if not args:
+        return svc
+    cmd = svc["command"]
+    if re.fullmatch(r"(npm|pnpm) run \S+", cmd):
+        cmd += " --"
+    return {**svc, "command": f"{cmd} {args}"}
 
 
 # ---- live terminals -----------------------------------------------------------
@@ -449,6 +500,7 @@ def main():
     p.add_argument("--wait", type=float, default=8,
                    help="start/restart: seconds to watch for a port or an early exit (default 8)")
     p.add_argument("--lines", type=int, default=80)
+    p.add_argument("--args", help="start/restart: extra arguments for this run")
     p.add_argument("--no-save", action="store_true")
     p.add_argument("--restart", action="store_true")
     p.add_argument("--name")
@@ -476,7 +528,8 @@ def main():
     live = bool(ctx["space"])
 
     if a.action == "ls":
-        out({**head, "services": services})
+        out({**head, "services": ctx["saved"],
+             "package_json_scripts": [s["name"] for s in services if is_pkg(s)]})
         return
     if a.action == "add":
         if not a.command:
@@ -484,24 +537,32 @@ def main():
         svc = apply_fields({"id": new_id(), "name": "", "command": "", "nix": "auto",
                             "port": "", "tsPort": "", "tailscale": False}, a)
         svc["name"] = svc["name"] or svc["command"].split()[0]
-        if any(s["name"].lower() == svc["name"].lower() for s in services):
+        if any(s["name"].lower() == svc["name"].lower() for s in ctx["saved"]):
             die(f"a service named '{svc['name']}' already exists; pass --name")
-        save_project(ctx["key"], services + [svc])
+        save_project(ctx["key"], ctx["saved"] + [svc])
         out({**head, "added": svc})
         return
     if not services:
-        die(f"no saved services for project {ctx['key']}; saved projects: "
+        die(f"no saved services or package.json scripts for project {ctx['key']}; saved projects: "
             + ", ".join(ctx["projects"]) + " (add one with `svc add --command …`)")
 
     if a.action == "status":
-        out({**head, "services": [status_of(ctx, s) for s in pick(services, a.names)]})
+        chosen = pick(services, a.names) if a.names else \
+            [s for s in services if not is_pkg(s) or live_terms(ctx["space"], s["id"], "app")]
+        out({**head, "services": [status_of(ctx, s) for s in chosen]})
 
     elif a.action in ("start", "restart"):
-        chosen = pick(services, a.names)
-        if a.action == "restart" and not a.names:
-            chosen = [s for s in services if find_term(ctx, s, "app")] or chosen
+        if a.names:
+            chosen = pick(services, a.names)
+        elif a.action == "restart" and any(find_term(ctx, s, "app") for s in services):
+            chosen = [s for s in services if find_term(ctx, s, "app")]
+        elif ctx["saved"]:
+            chosen = list(ctx["saved"])
+        else:
+            die("no saved services; name a package.json script: "
+                + ", ".join(s["name"] for s in services))
         for s in chosen:
-            start_app(ctx, s)
+            start_app(ctx, with_args(s, a.args))
         results = wait_settled(ctx, chosen, a.wait)
         out({**head, ("restarted" if a.action == "restart" else "started"): results})
         if any(r["state"] == "exited" and r.get("exit") for r in results):
@@ -537,9 +598,12 @@ def main():
         want = a.names[1] == "on"
         result = {**head, "name": svc["name"], "tailscale": a.names[1]}
         if not a.no_save:
-            svc["tailscale"] = want
+            saved = promote(svc, services)
+            saved["tailscale"] = want
             save_project(ctx["key"], services)
             result["saved"] = True
+            if saved is not svc:
+                result["saved_as_service"] = saved["id"]
         if live:
             app = find_term(ctx, svc, "app")
             if want:
@@ -569,18 +633,22 @@ def main():
         out(result)
 
     elif a.action == "edit":
-        svc = one(services, a.names)
-        before = dict(svc)
+        orig = one(services, a.names)
+        svc = promote(orig, services)
+        before = dict(orig)
         apply_fields(svc, a)
         if svc["name"].lower() != before["name"].lower() and \
                 any(s is not svc and s["name"].lower() == svc["name"].lower() for s in services):
             die(f"a service named '{svc['name']}' already exists")
         save_project(ctx["key"], services)
         result = {**head, "edited": svc,
-                  "changed": sorted(k for k in svc if svc.get(k) != before.get(k))}
+                  "changed": sorted(k for k in svc if k != "id" and svc.get(k) != before.get(k))}
+        if svc is not orig:
+            result["saved_as_service"] = svc["id"]
         if live:
-            running = find_term(ctx, svc, "app")
+            running = find_term(ctx, orig, "app")
             if running and a.restart:
+                kill_all(ctx, orig)
                 start_app(ctx, svc)
                 result["restarted"] = wait_settled(ctx, [svc], a.wait)[0]
             elif running and result["changed"]:
@@ -589,6 +657,8 @@ def main():
 
     elif a.action == "rm":
         svc = one(services, a.names)
+        if is_pkg(svc):
+            die(f"'{svc['name']}' is a package.json script, not a saved service")
         if live:
             kill_all(ctx, svc)
         save_project(ctx["key"], [s for s in services if s is not svc])

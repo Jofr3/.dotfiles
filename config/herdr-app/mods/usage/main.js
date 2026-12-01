@@ -5,6 +5,9 @@ import { exec, home, readTextFile, theme, layout, run } from "herdr";
 import { TYPE, RADIUS, isNarrow, alpha, statusColor } from "./ui.js";
 
 const POLL_MS = 120_000;
+// Cheap check of the credentials file (no network) so a token Claude Code
+// just refreshed is picked up within seconds instead of at the next poll.
+const TOKEN_CHECK_MS = 15_000;
 const CACHE_KEY = "usage.cache.v1";
 const EXPANDED_PX = 272;
 const COLLAPSED_PX = 76;
@@ -40,12 +43,23 @@ function pctColor(t, pct) {
   return t.foreground;
 }
 
-async function fetchClaude() {
+async function readClaudeToken() {
   const raw = await readTextFile(`${home()}/.claude/.credentials.json`);
-  if (!raw) return { error: "No Claude credentials" };
-  const creds = JSON.parse(raw);
-  const token = creds?.claudeAiOauth?.accessToken;
-  if (!token) return { error: "Not signed in" };
+  if (!raw) return null;
+  const oauth = JSON.parse(raw)?.claudeAiOauth;
+  if (!oauth?.accessToken) return null;
+  // Keep only a fingerprint: it is cached on disk and only compared.
+  return { token: oauth.accessToken, id: oauth.accessToken.slice(-12), expiresAt: oauth.expiresAt ?? null };
+}
+
+async function fetchClaude() {
+  const creds = await readClaudeToken();
+  if (!creds) return { error: "Not signed in" };
+  const { token, id, expiresAt } = creds;
+  // Claude Code refreshes its access token only when it runs; until then the
+  // usage endpoint answers 401. Don't ask, and say what's going on.
+  const expired = { error: "Token expired: refreshes the next time Claude Code runs", label: "expired", token: id };
+  if (typeof expiresAt === "number" && expiresAt <= Date.now()) return expired;
 
   const res = await fetch("https://api.anthropic.com/api/oauth/usage", {
     headers: {
@@ -54,10 +68,11 @@ async function fetchClaude() {
       "User-Agent": "claude-code/2.0",
     },
   });
-  if (res.status === 401) return { error: "Token expired: run /login in Claude Code" };
-  if (!res.ok) return { error: `HTTP ${res.status}` };
+  if (res.status === 401) return expired;
+  if (!res.ok) return { error: `HTTP ${res.status}`, token: id };
   const data = await res.json();
   return {
+    token: id,
     fiveHour: {
       pct: clampPct(data?.five_hour?.utilization),
       resetsAt: data?.five_hour?.resets_at ?? null,
@@ -155,7 +170,7 @@ function renderSection(t, { id, name, icon, data, loading, onRefresh }) {
             .child(div().text_size(TYPE.sub).font_semibold().text_color(t.foreground).child(name)),
         )
         .when(Boolean(err), (el) =>
-          el.child(div().text_size(10).text_color(statusColor(t, "error")).child("error")),
+          el.child(div().text_size(10).text_color(statusColor(t, "error")).child(data?.label ?? "error")),
         )
         .when(!err && loading, (el) =>
           el.child(div().text_size(10).text_color(t.dim).child("…")),
@@ -193,6 +208,13 @@ function renderCompactItem(t, { id, name, icon, data, onRefresh }) {
     .child(miniBar(pW));
 }
 
+// An error keeps the last numbers on screen (marked by the error label)
+// instead of blanking the bars.
+function keepLast(prev, next) {
+  if (!next?.error) return next;
+  return { fiveHour: prev?.fiveHour, weekly: prev?.weekly, token: prev?.token, ...next };
+}
+
 export default class Usage extends View {
   init(_props, cx) {
     let cached = {};
@@ -211,6 +233,17 @@ export default class Usage extends View {
 
     this.refreshAll(cx);
     cx.timer.every(POLL_MS, (cx) => this.refreshAll(cx));
+    cx.timer.every(TOKEN_CHECK_MS, (cx) => this.checkClaudeToken(cx));
+  }
+
+  // Refetch as soon as the access token changes (Claude Code refreshed it, or
+  // a new /login), but only while the last fetch failed.
+  checkClaudeToken(cx) {
+    if (!this.claude?.error || this.loadingClaude) return;
+    cx.spawn(async (cx) => {
+      const creds = await readClaudeToken().catch(() => null);
+      if (creds && creds.id !== this.claude?.token) this.refreshClaude(cx);
+    });
   }
 
   saveCache() {
@@ -228,9 +261,9 @@ export default class Usage extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        this.claude = await fetchClaude();
+        this.claude = keepLast(this.claude, await fetchClaude());
       } catch (e) {
-        this.claude = { ...(this.claude ?? {}), error: String(e?.message ?? e) };
+        this.claude = keepLast(this.claude, { error: String(e?.message ?? e) });
       }
       this.loadingClaude = false;
       this.saveCache();
@@ -244,9 +277,9 @@ export default class Usage extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        this.antigravity = await fetchAntigravity();
+        this.antigravity = keepLast(this.antigravity, await fetchAntigravity());
       } catch (e) {
-        this.antigravity = { ...(this.antigravity ?? {}), error: String(e?.message ?? e) };
+        this.antigravity = keepLast(this.antigravity, { error: String(e?.message ?? e) });
       }
       this.loadingAgy = false;
       this.saveCache();

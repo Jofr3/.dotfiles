@@ -181,7 +181,7 @@ export default class Tabs extends View {
           .children(shown.map(item))
           .child(
             h_flex().h_full().px(6).flex_none().items_center().border_b(1).border_color(t.border)
-              .child(iconBtn(t, "tab-new", "mods/my-chrome/plus.svg", "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))),
+              .child(iconBtn(t, "tab-new", "mods/my-chrome/plus.svg", "New tab", () => run("tab.new", {}))),
           )
           .child(div().flex_1().h_full().border_b(1).border_color(t.border)),
       )

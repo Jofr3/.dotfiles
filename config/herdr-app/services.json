@@ -62,6 +62,15 @@
         "port": "",
         "tsPort": "",
         "tailscale": true
+      },
+      {
+        "id": "svc_mx35gym2",
+        "name": "dev:android",
+        "command": "npm run dev:android",
+        "nix": "auto",
+        "port": "",
+        "tsPort": "",
+        "tailscale": true
       }
     ]
   }

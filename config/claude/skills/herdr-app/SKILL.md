@@ -1,6 +1,6 @@
 ---
 name: herdr-app
-description: Drive the person's Herdr window (spaces, tabs, panes, layouts, mods) with the herdr-app CLI, and start/stop/check the project's saved dev services. Use whenever the person asks to start the dev environment, dev server or services, or to show, open or customize something in Herdr.
+description: Drive the person's Herdr window (spaces, tabs, panes, layouts, mods) with the herdr-app CLI, and manage the project's dev services (the Services panel, services.json). Use whenever the person asks about the dev environment, a dev server, or any service or long-running command, by name or not, to start, stop, restart, kill, check, view logs of, expose or unexpose on Tailscale, edit (command, name, port, nix), add or remove it (e.g. "start the dev server", "stop the google ping", "restart dev", "turn on tailscale for the api", "change the dev command"), and before killing any process that might be a Herdr service. Also for showing, opening or customizing something in Herdr.
 ---
 
 # herdr-app: drive the person's window
@@ -90,11 +90,18 @@ worker. Use app commands when the
 user wants to see a new tab or split, hc for orchestration that need not change
 the screen.
 
-## Start the dev environment (saved services)
+## Dev environment and services
 
-When the person says "start the dev environment", "start the dev server",
-"run the services" or similar, start the project's **saved services**: the
-ones in the Services panel, stored in `~/.config/herdr-app/services.json`.
+The person's dev servers and long-running commands are **saved services**:
+the ones in the Services panel, stored in `~/.config/herdr-app/services.json`
+and keyed by project. Anything they ask about one goes through the `svc`
+helper. That includes start, stop, restart, status, logs, showing it,
+Tailscale on/off, editing its command/name/port/nix setting, and adding or
+removing one. "Start the dev environment", "stop the google ping", "restart
+dev with --host", "expose the api on tailscale", "change the dev command to
+bun run dev" and "is it running?" all mean this. A request about a running
+server or long command (a ping, a watcher, a server) is most likely about
+one of these, so run `$SVC status` before touching any process.
 
 **First check that you are running inside the Herdr app window:**
 
@@ -107,51 +114,86 @@ Being inside a herdr-core terminal (`$HC_TERMINAL_ID` is set) is not enough.
 `check` passes only when this terminal is shown in one of the app's spaces.
 
 - **Not in Herdr** (`check` exits 2, `svc` or `herdr-app` is missing, or the
-  window isn't running): start the dev environment the way you normally
-  would, as a background shell command in the project folder. Use the Bash
-  tool with `run_in_background`, which also lets you read its output and
-  stop it later. Get the command from `$SVC ls` if it works (it reads
-  services.json for the current folder even outside Herdr). Otherwise use the
-  project's usual dev script. If the project has a `flake.nix` and you aren't
-  already in a nix shell, wrap it as `nix develop -c <command>`, as the panel
-  does. Don't use `svc start`, `hc run` or `herdr-app do` in this case.
-- **In Herdr** (`check` exits 0): use `svc` as below. Don't run
+  window isn't running): run the command the way you normally would, as a
+  background shell command in the project folder. Use the Bash tool with
+  `run_in_background`, which lets you read its output and stop or restart it.
+  Get the command from `$SVC ls` if it works (it reads services.json for the
+  current folder even outside Herdr). Otherwise use the project's usual dev
+  script. If the project has a `flake.nix` and you aren't already in a nix
+  shell, wrap it as `nix develop -c <command>`, as the panel does. Don't use
+  `svc start`, `hc run` or `herdr-app do` in this case. Saved-config edits
+  (`svc add/edit/rm`, `svc tailscale NAME on|off`) still work and are fine to
+  use if the person asks to change the saved service.
+- **In Herdr** (`check` exits 0): use `svc` for everything below. Don't run
   `npm run dev` or similar yourself, and don't use `herdr-app do tab.new` or a
   plain `hc run` for this.
 
 ```sh
-$SVC ls                 # this project's saved services (JSON)
-$SVC start              # start all of them; or name some: $SVC start dev "dev api"
-$SVC status             # running / exited (with code) / stopped, terminal, port
-$SVC stop [NAME ...]    # stop (no names: every running one)
+# running services
+$SVC status [NAME ...]             # state, exit code, terminal, port, URLs, tailscale
+$SVC start [NAME ...]              # start (no names: all); already running → restarted
+$SVC restart [NAME ...]            # restart (no names: the running ones)
+$SVC stop [NAME ...]               # stop and close their terminals (no names: all)
+$SVC logs NAME [--lines N]         # last N lines of output (default 80)
+$SVC show NAME                     # peek its terminal over the tab in the window
+$SVC dock NAME                     # keep its terminal as a tab in the window
+$SVC tailscale NAME on|off         # expose/unexpose now and save it (--no-save: only now)
+
+# saved services (services.json)
+$SVC ls [--all]                    # this project's services (--all: every project)
+$SVC add --command CMD [--name N] [FIELDS]
+$SVC edit NAME [--name NEW] [--command CMD] [FIELDS] [--restart]
+$SVC rm NAME                       # stops it if running, then deletes it
+# FIELDS: --nix auto|on|off  --port N  --ts-port N  --tailscale on|off   ('' clears a port)
 ```
 
-`svc` starts each service the same way the panel's play button does, as an
-`hc` terminal with the panel's `svc.*` labels. So the panel shows it running,
-detects its port, starts `tailscale serve` when the service has Tailscale on,
-and kills it when the space closes. Starting a service that is already
-running restarts it. Without `--space`, `start`, `stop` and `status` refuse
-with exit 2 outside the Herdr window instead of guessing a space.
+NAME is a service's name (case-insensitive) or id. Output is JSON. Commands
+that fail print `{"error": …}` and exit 1, and commands that need the window
+exit 2 outside it. Read the result and report what matters: state, port, URL,
+or the error.
+
+**Never manage a service's process directly.** Don't `kill` or `pkill` it,
+`hc interrupt` it, send it Ctrl-C, or edit its `hc` labels. Stopping the
+program leaves its terminal open at "exited 143 · Enter closes", and the
+panel keeps showing it as an active, failed service. `svc stop` removes the
+whole terminal, along with its `tailscale serve`. A service found in the
+`exited` state is cleaned up by `svc stop` too. Edit `services.json` only
+through `svc add/edit/rm`.
+
+How `svc` works: it does exactly what the panel's controls do. Services run
+as `hc` terminals with the panel's `svc.*` labels and the panel's own run and
+Tailscale scripts, and edits go to the same services.json. The panel
+therefore shows everything right away, detects ports, and kills a space's
+services when it closes.
 
 - **Which project**: defaults to the space holding `$HC_TERMINAL_ID` and the
   git root of your current folder. If you are working on a different project
   than your cwd, pass `--space <id>` (from `herdr-app ls`; remote ids look
   like `remote/sp…`) and/or `--folder <path on that machine>`, or
   `--project <services.json key>` (`/path` locally, `machine:/path` remote).
-  `$SVC ls --all` prints every saved project.
 - **Which services**: if the project has one service, or the person said
-  "start everything", start them all. If it has several and the request
-  doesn't make clear which (for example `dev` vs `dev:android`), start the
-  obvious main dev one(s) and mention the others, or ask when it's truly
-  ambiguous.
-- **No saved services**: say so and list `$SVC ls --all`. Don't invent a
-  command. Offer to add one. To add one, append to `services.json` under the
-  project key, using the existing entries' shape:
-  `{ id: "svc_<random>", name, command, nix: "auto", port: "", tsPort: "", tailscale: false }`.
-- **Result**: `start` watches for up to 8 s (`--wait N` to change that) and
-  prints each service's state and detected port. It exits 1 if one quit with
-  an error. In that case, read its output with `hc read <terminal>` and report
-  it. Give the person the port/URL when there is one.
+  "everything", act on them all. If it has several and the request doesn't
+  make clear which (for example `dev` vs `dev:android`), pick the obvious main
+  dev one(s) and mention the others, or ask when it's truly ambiguous.
+- **Edits**: `edit` saves right away. A running service keeps its old settings
+  until restarted (the result says so in `note`). When the person changes the
+  command, nix mode or port of a running service, pass `--restart` unless they
+  said not to restart it. Changing only the name doesn't need a restart.
+- **Tailscale**: `svc tailscale NAME on` exposes the service's port with
+  `tailscale serve` (HTTPS on the same port, or `--ts-port`) and saves
+  `tailscale: true`, so it is exposed automatically on every start. It needs
+  a port: a fixed `--port` or one detected from the output. If the service
+  isn't running, it is only saved. On failure, the result carries
+  tailscale's error. For example, "Access denied" on a machine where the user
+  isn't the Tailscale operator means the person must run
+  `sudo tailscale set --operator=$USER` once. Pass that on; don't run sudo
+  yourself. The status/start result gives the `https://…ts.net` URL.
+- **No saved services**: say so, list `$SVC ls --all`, and offer to add one
+  with `svc add`. Don't invent a command and start it without asking.
+- **Start results**: `start`/`restart` watch for up to 8 s (`--wait N` to
+  change that) and print each service's state and detected port. They exit 1
+  if one quit with an error. In that case, look at `$SVC logs NAME` and
+  report it. Give the person the URL when there is one.
 
 ## Customize layouts, keys, or mods
 

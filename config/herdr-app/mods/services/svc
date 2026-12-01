@@ -1,25 +1,42 @@
 #!/usr/bin/env python3
-"""Start, stop and inspect saved Herdr services from the command line.
+"""Manage saved Herdr services from the command line.
 
-Companion to the services mod (mods/services/main.js). It starts a service
-exactly as the panel's play button does: an `hc run --bg` terminal carrying
-the same svc.* labels and running the same RUN_SCRIPT (read from main.js, so
-there is one copy). The panel therefore shows it as running, detects its
-port, starts `tailscale serve` when the service has tailscale on, and kills
-it when its space closes.
+Companion to the services mod (mods/services/main.js). It does what the
+panel's controls do, in the same way: services run as `hc run --bg`
+terminals carrying the panel's svc.* labels and the same RUN_SCRIPT and
+TS_SCRIPT (read from main.js, so there is one copy), and edits go to the
+same services.json the panel reads. The panel therefore shows everything
+started here, detects ports, and kills a space's services when it closes.
 
-Services come from ~/.config/herdr-app/services.json, keyed by project:
+Services live in ~/.config/herdr-app/services.json, keyed by project:
 "<git root>" locally or "<machine>:<git root>" on another machine.
+NAME is a service's name (case-insensitive) or id.
 
-  svc check                          exit 0 if this terminal is shown in the Herdr app, else 2
-  svc ls [--all]                     services of this project (--all: every project)
-  svc start [NAME|ID ...] [--wait S] start them (no names: all of the project's)
-  svc stop [NAME|ID ...]             stop them (no names: all running ones)
-  svc status                         running state, exit code and detected port
+Running services (need the Herdr window, see `check`):
+  svc check                         exit 0 if this terminal is shown in the Herdr app, else 2
+  svc status [NAME ...]             state, exit code, terminal, port, URLs
+  svc start [NAME ...] [--wait S]   start (no names: all); restarts one already running
+  svc restart [NAME ...]            restart (no names: the running ones)
+  svc stop [NAME ...]               stop and close their terminals (no names: all running)
+  svc logs NAME [--lines N]         print the last N lines of its output (default 80)
+  svc show NAME                     peek its terminal over the current tab in the window
+  svc dock NAME                     keep its terminal as a tab in the window
+  svc tailscale NAME on|off         expose / unexpose it with `tailscale serve`, and save
+                                    that as the service's setting (--no-save: only now)
 
-start/stop/status exit 2 when this terminal is not in the Herdr app window
-(no $HC_TERMINAL_ID, or it is in no space of `herdr-app ls`) and no --space
-is given; `ls` still works there, reading the project from the current folder.
+Saved services (work anywhere):
+  svc ls [--all]                    this project's services (--all: every project)
+  svc add --command CMD [--name N] [FIELDS]
+  svc edit NAME [--name NEW] [--command CMD] [FIELDS] [--restart]
+  svc rm NAME                       stop it if running, then delete it
+  FIELDS: --nix auto|on|off  --port N  --ts-port N  --tailscale on|off
+          (--port ''/--ts-port '' clears; nix "auto" uses `nix develop` when
+          flake.nix exists, "on" always, "off" never)
+
+An edit to a running service applies at its next start; pass --restart to
+restart it now. Commands that need the window exit 2 when this terminal is
+not in the Herdr app (no $HC_TERMINAL_ID, or it is in no space of
+`herdr-app ls`) and no --space is given.
 
 Target (defaults: the space holding $HC_TERMINAL_ID, and the current folder):
   --space ID      Herdr space id from `herdr-app ls` (remote ids look like remote/sp…)
@@ -34,6 +51,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 HOME = os.environ.get("HERDR_APP_HOME") or os.path.expanduser("~/.config/herdr-app")
@@ -41,9 +59,13 @@ CONFIG = os.path.join(HOME, "services.json")
 MAIN_JS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "main.js")
 
 
-def die(msg):
-    print(json.dumps({"error": msg}))
-    sys.exit(1)
+def die(msg, code=1, **extra):
+    print(json.dumps({"error": msg, **extra}))
+    sys.exit(code)
+
+
+def out(obj):
+    print(json.dumps(obj, indent=2, ensure_ascii=False))
 
 
 def sh(argv, check=True):
@@ -53,13 +75,15 @@ def sh(argv, check=True):
     return r
 
 
-def run_script():
+def mod_script(name):
     src = open(MAIN_JS).read()
-    m = re.search(r"const RUN_SCRIPT = (\[.*?\])\.join\(\"\\n\"\);", src, re.S)
+    m = re.search(r"const " + name + r" = (\[.*?\])\.join\(\"\\n\"\);", src, re.S)
     if not m:
-        die("could not find RUN_SCRIPT in services/main.js")
+        die(f"could not find {name} in services/main.js")
     return "\n".join(ast.literal_eval(m.group(1)))
 
+
+# ---- services.json ----------------------------------------------------------
 
 def load_config():
     try:
@@ -69,9 +93,42 @@ def load_config():
         return {}
 
 
+def save_project(key, services):
+    try:
+        with open(CONFIG) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        data = {}
+    projects = dict(data.get("projects") or {})
+    if services:
+        projects[key] = services
+    else:
+        projects.pop(key, None)
+    data = {**data, "projects": projects}
+    path = os.path.realpath(CONFIG)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".services.")
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    try:
+        os.chmod(tmp, os.stat(path).st_mode & 0o777)
+    except FileNotFoundError:
+        os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def new_id():
+    n, digits, s = int(time.time() * 1000), "0123456789abcdefghijklmnopqrstuvwxyz", ""
+    while n:
+        n, r = divmod(n, 36)
+        s = digits[r] + s
+    return "svc_" + s
+
+
+# ---- where are we -------------------------------------------------------------
+
 def herdr_spaces():
-    r = sh(["herdr-app", "ls"], check=False)
-    if r.returncode != 0:
+    r = sh(["herdr-app", "ls"], check=False) if shutil_which("herdr-app") else None
+    if not r or r.returncode != 0:
         return []
     try:
         return json.loads(r.stdout).get("spaces", [])
@@ -79,14 +136,29 @@ def herdr_spaces():
         return []
 
 
+def shutil_which(cmd):
+    import shutil
+    return shutil.which(cmd)
+
+
 def my_space(spaces):
     me = os.environ.get("HC_TERMINAL_ID")
+    if not me:
+        return None
     for s in spaces:
         for tab in s.get("tabs", []):
             for t in tab.get("terminals", []):
-                if me and t.get("terminal") == me:
+                if t.get("terminal") == me:
                     return s
     return None
+
+
+def term_info(address):
+    r = sh(["hc", "get", address, "--json"], check=False)
+    try:
+        return json.loads(r.stdout) if r.returncode == 0 else {}
+    except json.JSONDecodeError:
+        return {}
 
 
 def space_cwd(space):
@@ -105,27 +177,21 @@ def git_root(folder, machine):
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else folder
 
 
-def key_for(machine, root):
-    return f"{machine}:{root}" if machine else root
-
-
 def not_in_herdr():
-    print(json.dumps({"error": "not running inside the Herdr app window "
-                      "(this terminal is not in any space of `herdr-app ls`); "
-                      "start the command normally, or pass --space", "in_herdr": False}))
-    sys.exit(2)
+    die("not running inside the Herdr app window (this terminal is not in any "
+        "space of `herdr-app ls`); manage the command normally, or pass --space",
+        code=2, in_herdr=False)
 
 
-def resolve(args, need_space=True):
+def resolve(args, need_space):
     projects = load_config()
-    spaces = herdr_spaces()
     space = None
     if args.space:
-        space = next((s for s in spaces if s["id"] == args.space), None)
+        space = next((s for s in herdr_spaces() if s["id"] == args.space), None)
         if not space:
             die(f"no space {args.space} (see `herdr-app ls`)")
-    else:
-        space = my_space(spaces)
+    elif need_space or os.environ.get("HC_TERMINAL_ID"):
+        space = my_space(herdr_spaces())
     if not space and need_space:
         not_in_herdr()
     space = space or {}
@@ -136,29 +202,31 @@ def resolve(args, need_space=True):
         if ":" in key and not key.startswith("/"):
             machine, root = key.split(":", 1)
         else:
-            root = key
+            machine, root = None, key
     else:
         folder = args.folder or (os.getcwd() if not machine else space.get("folder")
                                  or space_cwd(space))
         if not folder:
             die("no folder; pass --folder or --project")
         root = git_root(folder, machine)
-        key = key_for(machine, root)
+        key = f"{machine}:{root}" if machine else root
         if key not in projects:
             # Fall back to the closest saved project above the folder.
-            cands = [k for k in projects
-                     if (k.split(":", 1)[0] == machine if machine else k.startswith("/"))]
             best = None
-            for k in cands:
-                r = k.split(":", 1)[1] if machine else k
-                if folder == r or folder.startswith(r.rstrip("/") + "/"):
-                    if not best or len(r) > len(best[1]):
-                        best = (k, r)
+            for k in projects:
+                km, kr = (k.split(":", 1) if not k.startswith("/") else (None, k))
+                if km != machine:
+                    continue
+                if folder == kr or folder.startswith(kr.rstrip("/") + "/"):
+                    if not best or len(kr) > len(best[1]):
+                        best = (k, kr)
             if best:
                 key, root = best
     return {"space": space.get("id"), "machine": machine, "root": root, "key": key,
-            "services": projects.get(key, []), "projects": projects}
+            "services": list(projects.get(key, [])), "projects": projects}
 
+
+# ---- live terminals -----------------------------------------------------------
 
 def live_terms(space_id, svc_id=None, kind=None):
     argv = ["hc", "ls", "--json", "--label", f"svc.space={space_id}"]
@@ -166,57 +234,93 @@ def live_terms(space_id, svc_id=None, kind=None):
         argv += ["--label", f"svc.id={svc_id}"]
     if kind:
         argv += ["--label", f"svc.kind={kind}"]
-    out = json.loads(sh(argv).stdout)
-    return [t for t in out.get("terminals", []) if t.get("state") == "live"]
+    data = json.loads(sh(argv).stdout)
+    return [t for t in data.get("terminals", []) if t.get("state") == "live"]
 
 
-def term_info(address):
-    r = sh(["hc", "get", address, "--json"], check=False)
-    return json.loads(r.stdout) if r.returncode == 0 else {}
+def find_term(ctx, svc, kind):
+    terms = live_terms(ctx["space"], svc["id"], kind)
+    return terms[0] if terms else None
 
 
-PORT_RES = [
-    re.compile(r"https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]|[\w.-]+):(\d{2,5})"),
-    re.compile(r"\b(?:port|PORT)\s*[:=]?\s*(\d{2,5})\b"),
-]
+def kill_all(ctx, svc):
+    for t in live_terms(ctx["space"], svc["id"]):
+        sh(["hc", "kill", t["address"]], check=False)
 
 
-def detect_port(address):
-    r = sh(["hc", "read", address], check=False)
-    if r.returncode != 0:
-        return None
-    found = None
-    for line in r.stdout.splitlines():
-        if re.match(r"^\s*(\$|>)\s", line):
-            continue
-        for rx in PORT_RES:
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_URL = re.compile(r"(?:^|[\s(\[\"'`])https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})\b", re.I)
+_CUE = re.compile(r"\b(?:local|ready|listening|running|started|serving|available|server)\b|➜", re.I)
+_PORT = re.compile(r"(?:listening\s+(?:on|at)\s+(?:https?://[^\s:]+)?|on\s+port|port)\s*:?\s*(\d{2,5})\b", re.I)
+
+
+def detect_port(text):
+    """Same rules as detectPortFromText in main.js."""
+    lines = [l for l in _ANSI.sub("", text or "").splitlines() if not re.match(r"^\s*[$>]\s", l)]
+    for rx, cue in ((_URL, True), (_URL, False), (_PORT, False)):
+        found = None
+        for line in lines:
+            if cue and not _CUE.search(line):
+                continue
             for m in rx.finditer(line):
                 found = m.group(1)
-    return found
+        if found:
+            return found
+    return None
 
 
-def pick(services, names):
-    if not names:
-        return list(services)
-    chosen = []
-    for n in names:
-        s = next((s for s in services if s["id"] == n), None) \
-            or next((s for s in services if s["name"] == n), None) \
-            or next((s for s in services if s["name"].lower() == n.lower()), None)
-        if not s:
-            die(f"no service '{n}' here; have: {[s['name'] for s in services]}")
-        chosen.append(s)
-    return chosen
+def read_screen(address):
+    r = sh(["hc", "read", address], check=False)
+    return r.stdout if r.returncode == 0 else ""
 
 
-def kill_existing(space_id, svc_id):
-    for kind in ("app", "ts"):
-        for t in live_terms(space_id, svc_id, kind):
-            sh(["hc", "kill", t["address"]], check=False)
+_ts_hosts = {}
 
 
-def start(ctx, svc, script):
-    kill_existing(ctx["space"], svc["id"])
+def ts_host(machine):
+    if machine not in _ts_hosts:
+        argv = (["hc", "exec", "--on", machine] if machine else []) + ["tailscale", "status", "--json"]
+        r = sh(argv, check=False)
+        try:
+            _ts_hosts[machine] = json.loads(r.stdout)["Self"]["DNSName"].rstrip(".")
+        except (json.JSONDecodeError, KeyError, TypeError):
+            _ts_hosts[machine] = ""
+    return _ts_hosts[machine]
+
+
+def status_of(ctx, svc):
+    st = {"name": svc["name"], "id": svc["id"], "command": svc["command"],
+          "tailscale_saved": bool(svc.get("tailscale"))}
+    app = find_term(ctx, svc, "app")
+    if not app:
+        st["state"] = "stopped"
+    else:
+        labels = term_info(app["address"]).get("labels") or {}
+        st["terminal"] = app["address"]
+        exit_code = labels.get("svc.exit")
+        st["state"] = "running" if exit_code is None else "exited"
+        if exit_code is not None:
+            st["exit"] = int(exit_code)
+        port = str(svc.get("port") or "").strip() or detect_port(read_screen(app["address"]))
+        if port:
+            st["port"] = port
+            st["url"] = (f"http://localhost:{port}" if not ctx["machine"]
+                         else f"http://{ts_host(ctx['machine']) or ctx['machine']}:{port}")
+    ts = find_term(ctx, svc, "ts")
+    if ts:
+        labels = term_info(ts["address"]).get("labels") or {}
+        ts_port = labels.get("svc.tsPort") or labels.get("svc.localPort") or ""
+        host = ts_host(ctx["machine"])
+        st["tailscale"] = {"terminal": ts["address"], "port": ts_port,
+                           "url": (f"https://{host}" + (f":{ts_port}" if ts_port and ts_port != "443" else ""))
+                           if host else None}
+    return st
+
+
+# ---- actions ------------------------------------------------------------------
+
+def start_app(ctx, svc):
+    kill_all(ctx, svc)
     argv = ["hc", "run", "--bg", "--json", "--no-parent", "--no-notify"]
     if ctx["machine"]:
         argv += ["--on", ctx["machine"]]
@@ -231,95 +335,264 @@ def start(ctx, svc, script):
         argv += ["--label", "svc.autoTs=1"]
     if svc.get("tsPort"):
         argv += ["--label", f"svc.tsPort={svc['tsPort']}"]
-    argv += ["--cwd", ctx["root"], "--", "sh", "-c", script, "services",
+    argv += ["--cwd", ctx["root"], "--", "sh", "-c", mod_script("RUN_SCRIPT"), "services",
              svc["command"], svc.get("nix") or "auto"]
     r = sh(argv)
     try:
-        return json.loads(r.stdout)["address"]
+        address = json.loads(r.stdout)["address"]
     except (json.JSONDecodeError, KeyError):
         die(f"hc run gave no address: {r.stdout.strip() or r.stderr.strip()}")
+    # A fixed port lets tailscale start right away, as the panel does.
+    if svc.get("tailscale") and str(svc.get("port") or "").strip():
+        ts = start_ts(ctx, svc, str(svc["port"]).strip())
+        if not ts["ok"]:
+            print(json.dumps({"warning": f"tailscale serve failed for {svc['name']}",
+                              **ts}), file=sys.stderr)
+    return address
 
 
-def status_of(ctx, svc):
-    terms = live_terms(ctx["space"], svc["id"], "app")
-    if not terms:
-        return {"name": svc["name"], "id": svc["id"], "state": "stopped"}
-    t = terms[0]
-    info = term_info(t["address"])
-    exit_code = (info.get("labels") or {}).get("svc.exit")
-    st = {"name": svc["name"], "id": svc["id"], "terminal": t["address"],
-          "state": "exited" if exit_code is not None else "running"}
-    if exit_code is not None:
-        st["exit"] = int(exit_code)
-    port = svc.get("port") or detect_port(t["address"])
-    if port:
-        st["port"] = port
-    if live_terms(ctx["space"], svc["id"], "ts"):
-        st["tailscale"] = True
-    return st
+def start_ts(ctx, svc, local_port):
+    ts_port = str(svc.get("tsPort") or local_port).strip()
+    old = find_term(ctx, svc, "ts")
+    if old:
+        sh(["hc", "kill", old["address"]], check=False)
+    argv = ["hc", "run", "--bg", "--json", "--no-parent", "--no-notify"]
+    if ctx["machine"]:
+        argv += ["--on", ctx["machine"]]
+    argv += [
+        "--label", f"svc.space={ctx['space']}",
+        "--label", f"svc.id={svc['id']}",
+        "--label", "svc.kind=ts",
+        "--label", f"svc.localPort={local_port}",
+        "--label", f"svc.tsPort={ts_port}",
+        "--cwd", ctx["root"], "--", "sh", "-c", mod_script("TS_SCRIPT"), "services-ts",
+        local_port, ts_port,
+    ]
+    r = sh(argv)
+    try:
+        address = json.loads(r.stdout)["address"]
+    except (json.JSONDecodeError, KeyError):
+        return {"ok": False, "error": r.stdout.strip() or r.stderr.strip()}
+    # tailscale serve stays in the foreground; an exit within a few seconds is a failure.
+    for _ in range(6):
+        time.sleep(0.5)
+        info = term_info(address)
+        if info.get("state") not in (None, "live"):
+            msg = _ANSI.sub("", read_screen(address)).strip().splitlines()
+            sh(["hc", "rm", address], check=False)
+            return {"ok": False, "exit": info.get("exit_code"), "error": "\n".join(msg[-4:])}
+    return {"ok": True, "terminal": address}
+
+
+def wait_settled(ctx, svcs, seconds):
+    deadline = time.time() + max(0, seconds)
+    while True:
+        results = [status_of(ctx, s) for s in svcs]
+        if all(r["state"] != "running" or r.get("port") for r in results) or time.time() >= deadline:
+            return results
+        time.sleep(1)
+
+
+def pick(services, names, allow_empty=True):
+    if not names:
+        if not allow_empty:
+            die("name a service; have: " + ", ".join(s["name"] for s in services))
+        return list(services)
+    chosen = []
+    for n in names:
+        s = next((s for s in services if s["id"] == n), None) \
+            or next((s for s in services if s["name"] == n), None) \
+            or next((s for s in services if s["name"].lower() == n.lower()), None)
+        if not s:
+            die(f"no service '{n}' here; have: " + ", ".join(s["name"] for s in services))
+        chosen.append(s)
+    return chosen
+
+
+def one(services, names):
+    if len(names) != 1:
+        die("name exactly one service")
+    return pick(services, names)[0]
+
+
+def apply_fields(svc, a):
+    if a.name is not None and a.name.strip():
+        svc["name"] = a.name.strip()
+    if a.command is not None:
+        if not a.command.strip():
+            die("command can't be empty")
+        svc["command"] = a.command.strip()
+    if a.nix is not None:
+        svc["nix"] = a.nix
+    for attr, key, label in (("port", "port", "port"), ("ts_port", "tsPort", "ts-port")):
+        v = getattr(a, attr)
+        if v is not None:
+            v = v.strip()
+            if v and not v.isdigit():
+                die(f"--{label} must be a number")
+            svc[key] = v
+    if a.tailscale is not None:
+        svc["tailscale"] = a.tailscale == "on"
+    return svc
 
 
 def main():
     p = argparse.ArgumentParser(prog="svc", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action", choices=["check", "ls", "start", "stop", "status"])
+    p.add_argument("action", choices=["check", "ls", "status", "start", "restart", "stop",
+                                      "logs", "show", "dock", "tailscale", "add", "edit", "rm"])
     p.add_argument("names", nargs="*")
     p.add_argument("--space")
     p.add_argument("--folder")
     p.add_argument("--project")
     p.add_argument("--all", action="store_true")
     p.add_argument("--wait", type=float, default=8,
-                   help="start: seconds to watch for a port or an early exit (default 8)")
+                   help="start/restart: seconds to watch for a port or an early exit (default 8)")
+    p.add_argument("--lines", type=int, default=80)
+    p.add_argument("--no-save", action="store_true")
+    p.add_argument("--restart", action="store_true")
+    p.add_argument("--name")
+    p.add_argument("--command")
+    p.add_argument("--nix", choices=["auto", "on", "off"])
+    p.add_argument("--port")
+    p.add_argument("--ts-port")
+    p.add_argument("--tailscale", choices=["on", "off"])
     a = p.parse_args()
-
-    if a.action == "ls" and a.all:
-        print(json.dumps(load_config(), indent=2))
-        return
 
     if a.action == "check":
         space = my_space(herdr_spaces())
         print(json.dumps({"in_herdr": bool(space), "space": (space or {}).get("id"),
                           "terminal": os.environ.get("HC_TERMINAL_ID")}))
         sys.exit(0 if space else 2)
+    if a.action == "ls" and a.all:
+        out(load_config())
+        return
 
-    ctx = resolve(a, need_space=a.action != "ls")
+    config_only = a.action in ("ls", "add", "rm") or (a.action == "edit" and not a.restart) \
+        or (a.action == "tailscale" and not a.no_save)
+    ctx = resolve(a, need_space=not config_only)
     head = {"space": ctx["space"], "project": ctx["key"]}
     services = ctx["services"]
+    live = bool(ctx["space"])
 
     if a.action == "ls":
-        print(json.dumps({**head, "services": [
-            {k: s.get(k) for k in ("id", "name", "command", "tailscale")} for s in services]},
-            indent=2))
+        out({**head, "services": services})
+        return
+    if a.action == "add":
+        if not a.command:
+            die("--command is required")
+        svc = apply_fields({"id": new_id(), "name": "", "command": "", "nix": "auto",
+                            "port": "", "tsPort": "", "tailscale": False}, a)
+        svc["name"] = svc["name"] or svc["command"].split()[0]
+        if any(s["name"].lower() == svc["name"].lower() for s in services):
+            die(f"a service named '{svc['name']}' already exists; pass --name")
+        save_project(ctx["key"], services + [svc])
+        out({**head, "added": svc})
         return
     if not services:
-        die(f"no saved services for project {ctx['key']}; "
-            f"saved projects: {list(ctx['projects'])}")
+        die(f"no saved services for project {ctx['key']}; saved projects: "
+            + ", ".join(ctx["projects"]) + " (add one with `svc add --command …`)")
 
-    if a.action == "start":
-        script = run_script()
-        started = [(s, start(ctx, s, script)) for s in pick(services, a.names)]
-        deadline = time.time() + max(0, a.wait)
-        results = []
-        while True:
-            results = [status_of(ctx, s) for s, _ in started]
-            settled = all(r["state"] != "running" or r.get("port") for r in results)
-            if settled or time.time() >= deadline:
-                break
-            time.sleep(1)
-        print(json.dumps({**head, "started": results}, indent=2))
+    if a.action == "status":
+        out({**head, "services": [status_of(ctx, s) for s in pick(services, a.names)]})
+
+    elif a.action in ("start", "restart"):
+        chosen = pick(services, a.names)
+        if a.action == "restart" and not a.names:
+            chosen = [s for s in services if find_term(ctx, s, "app")] or chosen
+        for s in chosen:
+            start_app(ctx, s)
+        results = wait_settled(ctx, chosen, a.wait)
+        out({**head, ("restarted" if a.action == "restart" else "started"): results})
         if any(r["state"] == "exited" and r.get("exit") for r in results):
             sys.exit(1)
+
     elif a.action == "stop":
-        chosen = pick(services, a.names)
         stopped = []
-        for s in chosen:
+        for s in pick(services, a.names):
             if live_terms(ctx["space"], s["id"]):
-                kill_existing(ctx["space"], s["id"])
+                kill_all(ctx, s)
                 stopped.append(s["name"])
-        print(json.dumps({**head, "stopped": stopped}, indent=2))
-    else:
-        print(json.dumps({**head, "services": [status_of(ctx, s) for s in services]},
-                         indent=2))
+        out({**head, "stopped": stopped})
+
+    elif a.action in ("logs", "show", "dock"):
+        svc = one(services, a.names)
+        app = find_term(ctx, svc, "app")
+        if not app:
+            die(f"'{svc['name']}' is not running")
+        if a.action == "logs":
+            lines = _ANSI.sub("", read_screen(app["address"])).rstrip("\n").splitlines()
+            print("\n".join(lines[-a.lines:]))
+        else:
+            cmd = (["terminal.peek", "--terminal", app["address"]] if a.action == "show"
+                   else ["terminal.keep", "--terminal", app["address"], "--place", "tab"])
+            r = sh(["herdr-app", "do"] + cmd, check=False)
+            print(r.stdout.strip() or r.stderr.strip())
+            sys.exit(r.returncode)
+
+    elif a.action == "tailscale":
+        if len(a.names) != 2 or a.names[1] not in ("on", "off"):
+            die("usage: svc tailscale NAME on|off")
+        svc = one(services, a.names[:1])
+        want = a.names[1] == "on"
+        result = {**head, "name": svc["name"], "tailscale": a.names[1]}
+        if not a.no_save:
+            svc["tailscale"] = want
+            save_project(ctx["key"], services)
+            result["saved"] = True
+        if live:
+            app = find_term(ctx, svc, "app")
+            if want:
+                port = None
+                if app:
+                    port = str(svc.get("port") or "").strip() or detect_port(read_screen(app["address"]))
+                if app and port:
+                    ts = start_ts(ctx, svc, port)
+                    if not ts["ok"]:
+                        out({**result, "now": "failed", **ts})
+                        sys.exit(1)
+                    result["now"] = status_of(ctx, svc).get("tailscale")
+                elif app:
+                    result["note"] = ("no port detected yet; the panel exposes it once the service "
+                                      "prints one" if not a.no_save else
+                                      "no port detected; set one with `svc edit NAME --port N`")
+                else:
+                    result["note"] = "not running; exposed on Tailscale when it starts"
+            else:
+                ts = find_term(ctx, svc, "ts")
+                if ts:
+                    sh(["hc", "kill", ts["address"]], check=False)
+                if app:
+                    # Keep the panel from re-exposing it after a restart of the window.
+                    sh(["hc", "label", app["address"], "svc.autoTs=0"], check=False)
+                result["now"] = "off"
+        out(result)
+
+    elif a.action == "edit":
+        svc = one(services, a.names)
+        before = dict(svc)
+        apply_fields(svc, a)
+        if svc["name"].lower() != before["name"].lower() and \
+                any(s is not svc and s["name"].lower() == svc["name"].lower() for s in services):
+            die(f"a service named '{svc['name']}' already exists")
+        save_project(ctx["key"], services)
+        result = {**head, "edited": svc,
+                  "changed": sorted(k for k in svc if svc.get(k) != before.get(k))}
+        if live:
+            running = find_term(ctx, svc, "app")
+            if running and a.restart:
+                start_app(ctx, svc)
+                result["restarted"] = wait_settled(ctx, [svc], a.wait)[0]
+            elif running and result["changed"]:
+                result["note"] = "running with the old settings; restart to apply"
+        out(result)
+
+    elif a.action == "rm":
+        svc = one(services, a.names)
+        if live:
+            kill_all(ctx, svc)
+        save_project(ctx["key"], [s for s in services if s is not svc])
+        out({**head, "removed": svc["name"]})
 
 
 if __name__ == "__main__":

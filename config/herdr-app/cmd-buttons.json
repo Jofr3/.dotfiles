@@ -7,7 +7,7 @@
       "icon": "globe",
       "folder": "~/",
       "longRunning": true,
-      "openOnRun": false
+      "openOnRun": true
     },
     {
       "id": "bmwozq9qx",
@@ -16,7 +16,7 @@
       "icon": "globe",
       "folder": "~/",
       "longRunning": true,
-      "openOnRun": false
+      "openOnRun": true
     }
   ]
 }

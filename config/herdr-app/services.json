@@ -72,6 +72,28 @@
         "tsPort": "",
         "tailscale": true
       }
+    ],
+    "/home/jofre/.dotfiles": [
+      {
+        "id": "svc_mx4clpfb",
+        "name": "ping google",
+        "command": "ping google.com",
+        "nix": "auto",
+        "port": "",
+        "tsPort": "",
+        "tailscale": false
+      }
+    ],
+    "mac:/Users/jofre/projects/app-clients-targecopy": [
+      {
+        "id": "svc_mx4j2d0a",
+        "name": "comercrubi:ios",
+        "command": "npm run comercrubi:ios",
+        "nix": "off",
+        "port": "",
+        "tsPort": "",
+        "tailscale": false
+      }
     ]
   }
 }

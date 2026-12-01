@@ -1,12 +1,12 @@
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
 // its first terminal is in now, only where unusual: branch, ahead/behind. Click to
-// switch, right-click for its menu, drag to reorder. Each space's agents (and their
-// sub-agents) are listed under it; the separate agents list is gone.
+// switch, right-click for its menu, drag to reorder. Under each space's name, a row
+// of icons, one per tab (its agent, program or panel), click one to go to that tab.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, home } from "herdr";
+import { spaces, machines, panes, agents, setAgentOrder, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, home } from "herdr";
 import { TYPE, RADIUS, SIZE, TRANSPARENT, findNode, isNarrow, alpha, selectedMetaColor, focusBorder, statusColor, dot, iconBtn, sectionHeader } from "./ui.js";
 
 // Switches space and its remembered side panel together, so the panel doesn't flash.
@@ -25,20 +25,6 @@ function goToSpace(id) {
 }
 
 const narrow = () => isNarrow(layout());
-
-// Goes to an agent with its space's remembered side panel in the same moment.
-function goToAgent(a) {
-  const m = shared("panel.bySpace") ?? {}, active = spaces().find((s) => s.active)?.id;
-  if (a.space !== active && a.space in m) {
-    const root = layout(), panel = findNode(root, "panel");
-    const now = panel && !panel.hidden ? findNode(root, "panel-body")?.active ?? null : null;
-    if (panel && m[a.space] !== now) {
-      if (m[a.space]) { run("layout.select", { stack: "panel-body", child: m[a.space] }); run("layout.show", { id: "panel" }); }
-      else run("layout.hide", { id: "panel" });
-    }
-  }
-  run("pane.focus", { pane: a.pane });
-}
 
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
 
@@ -61,25 +47,25 @@ function tabTitle(tab, l) {
   return (tab.name === prog || !tab.named) && telling ? live : tab.name;
 }
 
-// A sub-agent's status: error counts as blocked, never done (its parent reports).
-const kidStatus = (k, listed) => {
-  const s = listed.get(k.address) ?? k.status;
-  return s === "error" ? "blocked" : s === "done" ? "idle" : s;
+// Panels that can be a tab's only pane, and the icon each shows.
+const MOD_ICONS = {
+  "my-files": "mods/my-files/file.svg",
+  "my-changes": "mods/my-changes/changes.svg",
+  "remote": "mods/remote/cloud.svg",
+  "services": "mods/services/layers.svg",
 };
+const TAB_HEIGHT = 54;
 
-function duration(ms) {
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return "<1m";
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
-}
-
-// A program's icon in a 16x16 box so every logo has the same weight.
-function progIcon(p, size, color) {
-  if (!p?.icon) return null;
-  const el = p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).size(size).flex_none();
-  return h_flex().size(16).flex_none().items_center().justify_center().child(el);
+// What stands for a tab: its agent, else its first panel, else its lead program.
+// `ps`: the tab's panes.
+function tabProgram(ps, lead) {
+  const agent = ps.find((p) => p.program?.agent)?.program;
+  if (agent) return agent;
+  const mod = ps.find((p) => p.mod);
+  if (mod && !lead) return { icon: MOD_ICONS[mod.mod] ?? "mods/my-chrome/square.svg", tint: true, name: mod.title || mod.mod };
+  const prog = (lead ?? ps[0])?.program;
+  if (!prog || prog.shell || !prog.icon) return { icon: "mods/my-chrome/terminal.svg", tint: true, name: prog?.name ?? "Terminal" };
+  return prog;
 }
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -88,7 +74,6 @@ function place(s, ps) {
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
-const rowHeight = () => SIZE.row;
 const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
@@ -133,10 +118,7 @@ export default class Spaces extends View {
     this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
     for (const state of Object.values(this.reconnecting)) state.busy = false;
     this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));
-    // Each agent's last state and when it changed (ms), kept across restarts.
-    this.changed = JSON.parse(localStorage.getItem("agents.changed") ?? "{}");
-    this.hoveredAgent = null;
-    cx.timer.every(30000, (cx) => cx.notify()); // agents' "for how long"
+    this.tabPressed = null;
     this.syncColors();
     this.refreshMachines(cx);
     // Ask often while a machine is down (so a fixed connection shows within
@@ -453,10 +435,7 @@ export default class Spaces extends View {
       const parts = cwd.replace(/\/+$/, "").split("/").filter(Boolean);
       return parts.length >= 2 ? parts[parts.length - 2] : "";
     };
-    const draw = (r) => [
-      collapsed ? this.compact(r, t, hintFor(r.w)) : this.row(r, t, hintFor(r.w)),
-      ...this.agentRows(r, t, collapsed),
-    ];
+    const draw = (r) => [collapsed ? this.compact(r, t, hintFor(r.w)) : this.row(r, t, hintFor(r.w))];
     const loading = (m) => this.isLoading(m);
     const loadingRow = (m) => div().id(`machine-loading-${m ?? "local"}`).h(SIZE.row).flex_none().px(8).text_size(TYPE.sub).text_color(t.muted).child(collapsed ? "…" : "Loading…");
     const machineNames = this.visibleMachines(rows);
@@ -563,7 +542,7 @@ export default class Spaces extends View {
       .relative()
       .id(`space-${w.id}`)
       .px(8)
-      .h(rowHeight())
+      .h(TAB_HEIGHT).gap(4)
       .flex_none()
       .justify_center()
       .rounded(RADIUS.sm)
@@ -620,7 +599,9 @@ export default class Spaces extends View {
           .when(!tree, (el) => el.child(h_flex().size(18).flex_none().rounded(RADIUS.xs).bg(fill).items_center().justify_center().text_size(TYPE.meta).font_semibold().text_color(baseColor).child(avatarInitial(w.name))))
           .child(div().flex_shrink(0).max_w(150).truncate().text_color(on ? t.foreground : t.muted).when(on, (el) => el.font_medium()).child(w.name))
           .child(g || disambig ? this.gitTail(g, tree, w.name, t, on, disambig) : div().flex_1()),
-      );
+      )
+      .child(h_flex().gap(2).items_center().overflow_hidden()
+        .children(this.tabIcons(w, t, this.panes, this.leads)));
   }
 
   compact({ w }, t, disambig = "") {
@@ -658,42 +639,10 @@ export default class Spaces extends View {
       .when(urgent, (el) => el.child(div().absolute().top(1).right(2).child(dot(t, w.status, { size: 5 }))));
   }
 
-  // Stamps agents whose state changed. Done and idle count as one: looking at a
-  // finished agent turns done into idle, and looking isn't the agent doing anything.
-  track(list, now) {
-    let dirty = false;
-    for (const a of list) {
-      const s = a.status === "done" ? "idle" : a.status;
-      if (this.changed[a.address]?.s === s) continue;
-      this.changed[a.address] = { s, at: now };
-      dirty = true;
-    }
-    if (!dirty) return;
-    const listed = new Set(list.map((a) => a.address));
-    for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
-    localStorage.setItem("agents.changed", JSON.stringify(this.changed));
-  }
-
-  // Live sub-agents of `addr`, depth first, each with its depth.
-  tree(all, addr, depth = 1) {
-    return all.filter((k) => k.parent === addr && k.state === "live")
-      .flatMap((k) => [{ t: k, depth }, ...this.tree(all, k.address, depth + 1)]);
-  }
-
   // Agents per space, in sidebar order (pinned first within a space); also sets
   // the order agent.next/prev follow and shares it with my-tabs.
   agentData(rows, cx) {
     const list = agents();
-    this.track(list, Date.now());
-    this.listed = new Map(list.map((a) => [a.address, a.status]));
-    this.allTerminals = terminals();
-    this.shownAgent = focused()?.agent;
-    const leads = leadPanes(panes());
-    const tabLabels = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tabTitle(tab, leads.get(tab.id))]));
-    this.agentLabel = (a) => {
-      const l = tabLabels.get(a.tab) ?? (a.title || "");
-      return !l || /^\d+$/.test(l) ? a.program?.name || a.title || a.space_name || l : l;
-    };
     const by = new Map();
     for (const a of list) {
       if (!by.has(a.space)) by.set(a.space, []);
@@ -714,130 +663,53 @@ export default class Spaces extends View {
     return by;
   }
 
-  // The rows under a space: its agents, each followed by its live sub-agents.
-  agentRows({ w, tree }, t, collapsed) {
-    const list = this.agentsBySpace?.get(w.id) ?? [];
-    const indent = tree ? 46 : 26;
-    const rows = list.flatMap((a) => {
-      const subs = collapsed ? [] : this.tree(this.allTerminals, a.address);
-      return [
-        collapsed ? this.agentCompact(a, t) : this.agentRow(a, t, indent),
-        ...subs.map((s) => this.subRow(s, t, indent)),
-      ];
+  // A space's tabs as a row of icons: the shown one marked, a dot when an agent in
+  // it is working, finished or needs you. Clicking goes to that space and tab.
+  tabIcons(w, t, ps, leads) {
+    const byTab = new Map();
+    for (const p of ps) { if (!byTab.has(p.tab)) byTab.set(p.tab, []); byTab.get(p.tab).push(p); }
+    return (w.tabs ?? []).map((tab) => {
+      const mine = byTab.get(tab.id) ?? [];
+      const lead = leads.get(tab.id);
+      const prog = tabProgram(mine, lead);
+      const on = w.active && tab.active;
+      const st = tab.status && tab.status !== "idle" ? tab.status : null;
+      const color = on ? t.foreground : t.muted;
+      const icon = prog.icon
+        ? (prog.tint ? svg(prog.icon).size(16).text_color(color) : image(prog.icon).size(16))
+        : div().size(5).rounded(RADIUS.full).bg(color);
+      const label = tabTitle(tab, lead);
+      const tip = [!/^\d+$/.test(label) ? label : "", prog.name, mine.length > 1 ? `${mine.length} panes` : ""].filter(Boolean).join(" · ") || `Tab ${tab.index}`;
+      return h_flex().id(`tabicon-${tab.id}`).relative().size(24).flex_none().items_center().justify_center()
+        .rounded(RADIUS.xs).cursor_pointer().tooltip(tip)
+        .when(!on && st === "blocked", (el) => el.bg(alpha(t.blocked, 0.16)))
+        .when(!on, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.08))))
+        .when(!on && tab.settled, (el) => el.opacity(0.5))
+        .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.tabPressed = tab.id; })
+        .on_mouse_up("left", (_e, cx) => {
+          cx.stop_propagation();
+          const id = this.tabPressed; this.tabPressed = null; this.pressed = null; this.over = null;
+          if (id !== tab.id) return;
+          if (!w.active) goToSpace(w.id);
+          run("tab.select", { id: tab.id });
+        })
+        .on_mouse_down("middle", (_e, cx) => cx.stop_propagation())
+        .on_mouse_up("middle", (_e, cx) => cx.stop_propagation())
+        .on_mouse_down("right", (_e, cx) => cx.stop_propagation())
+        .child(icon)
+        .when(mine.length > 1, (el) => el.child(div().absolute().top(1).left(1).size(4).rounded(RADIUS.full).bg(alpha(color, 0.7))))
+        .when(Boolean(st), (el) => el.child(div().absolute().bottom(0).right(0)
+          .child(dot(t, st, { pulse: st === "working", size: 6 }))));
     });
-    // A little air between a space's last agent and the next space.
-    if (rows.length) rows[rows.length - 1] = rows[rows.length - 1].mb(6);
-    return rows;
-  }
-
-  agentRow(a, t, indent) {
-    const on = a.focused;
-    const blocked = a.status === "blocked";
-    const idle = a.status === "idle" && !on;
-    const when = this.changed[a.address]?.at;
-    const label = this.agentLabel(a);
-    const pic = progIcon(a.program, SIZE.icon, t.foreground);
-    const st = blocked || a.status === "idle" ? null : dot(t, a.status, { pulse: a.status === "working" });
-    const hovered = this.hoveredAgent === a.address;
-    const pin = div().id(`pin-${a.address}`).flex_none().p(2).rounded(RADIUS.xs).text_color(t.muted).cursor_pointer()
-      .hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .tooltip(a.pinned ? "Unpin" : "Pin to the top of its space")
-      .on_click((_e, cx) => {
-        cx.stop_propagation();
-        run("terminal.pin", { terminal: a.address, pinned: !a.pinned });
-        this.hoveredAgent = null;
-        cx.notify();
-      })
-      .child(svg(`mods/my-chrome/${a.pinned ? "pin-off" : "pin"}.svg`).size(SIZE.iconSm));
-    return h_flex()
-      .id(`ag-${a.address}`)
-      .ml(indent - 8)
-      .px(8)
-      .h(SIZE.row - 2)
-      .flex_none()
-      .gap(8)
-      .items_center()
-      .rounded(RADIUS.sm)
-      .text_size(TYPE.sub)
-      .cursor_pointer()
-      .tooltip([a.space_name, label].filter(Boolean).join(" · "))
-      .when(blocked && !on, (el) => el.bg(alpha(t.blocked, 0.1)))
-      .when(on, (el) => el.bg(alpha(t.selected, 0.45)))
-      .when(!on, (el) => el.hover((s) => s.bg(blocked ? alpha(t.blocked, 0.16) : t.hover)))
-      .on_hover((h, cx) => {
-        if (h) this.hoveredAgent = a.address;
-        else if (this.hoveredAgent === a.address) this.hoveredAgent = null;
-        cx.notify();
-      })
-      .on_click(() => goToAgent(a))
-      .child(h_flex().relative().size(16).flex_none().items_center().justify_center()
-        .when(Boolean(pic), (el) => el.child(pic))
-        .when(!pic, (el) => el.child(div().size(6).rounded(RADIUS.full).bg(t.dim)))
-        .when(Boolean(st), (el) => el.child(div().absolute().bottom(-2).right(-2).child(st))))
-      .child(div().flex_1().min_w(0).truncate()
-        .text_color(on || !idle ? t.foreground : t.muted)
-        .when(on || blocked, (el) => el.font_medium())
-        .child(label))
-      .when(hovered || a.pinned, (el) => el.child(a.pinned && !hovered
-        ? svg("mods/my-chrome/pin.svg").size(SIZE.iconSm).flex_none().text_color(t.dim)
-        : pin))
-      .when(Boolean(when) && !blocked, (el) => el.child(div().flex_none().text_size(TYPE.meta)
-        .text_color(on ? selectedMetaColor(t) : t.dim).child(duration(Date.now() - when))))
-      .when(blocked, (el) => el.child(div().flex_none().px(6).h(18).rounded(RADIUS.xs).bg(alpha(t.blocked, 0.16))
-        .text_size(TYPE.meta).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you")));
-  }
-
-  subRow({ t: k, depth }, t, indent) {
-    const st = kidStatus(k, this.listed);
-    const on = k.address === this.shownAgent;
-    const pic = progIcon(k.program, SIZE.iconSm, t.foreground);
-    return h_flex()
-      .id(`sub-${k.address}`)
-      .ml(indent - 8 + depth * 12)
-      .pl(8)
-      .pr(8)
-      .h(SIZE.row - 4)
-      .flex_none()
-      .gap(6)
-      .items_center()
-      .rounded(RADIUS.sm)
-      .text_size(TYPE.meta)
-      .cursor_pointer()
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click(() => run("terminal.peek", { terminal: k.address }))
-      .child(div().w(8).h(1).flex_none().bg(t.input))
-      .when(Boolean(pic), (el) => el.child(pic))
-      .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted)
-        .child(k.name || k.template || k.program?.name || k.address))
-      .when(st && st !== "idle", (el) => el.child(dot(t, st, { pulse: st === "working", size: 5 })));
-  }
-
-  agentCompact(a, t) {
-    const pic = progIcon(a.program, SIZE.icon, t.foreground);
-    const st = a.status === "idle" ? null : dot(t, a.status, { pulse: a.status === "working", size: 5 });
-    return h_flex()
-      .id(`ag-${a.address}`)
-      .relative()
-      .h(SIZE.row - 4)
-      .flex_none()
-      .items_center()
-      .justify_center()
-      .rounded(RADIUS.sm)
-      .cursor_pointer()
-      .tooltip([a.space_name, this.agentLabel(a)].filter(Boolean).join(" · "))
-      .when(a.focused, (el) => el.bg(alpha(t.selected, 0.45)))
-      .when(!a.focused, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click(() => goToAgent(a))
-      .child(pic ?? div().size(6).rounded(RADIUS.full).bg(t.dim))
-      .when(Boolean(st), (el) => el.child(div().absolute().bottom(2).right(6).child(st)));
   }
 
   render(cx) {
     const t = theme();
     const collapsed = narrow();
     const rows = this.ordered(false);
-    this.agentsBySpace = this.agentData(rows, cx);
+    this.agentData(rows, cx);
+    this.panes = panes();
+    this.leads = leadPanes(this.panes);
     const items = this.grouped(t, collapsed, rows);
     const onKey = (e, cx) => {
       if (!rows.length) return;

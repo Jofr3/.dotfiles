@@ -15,6 +15,13 @@ command "npm run <script>"); they can be started, stopped etc. without saving,
 and `edit` or `tailscale` on one saves it to services.json first.
 NAME is a service's name (case-insensitive) or id.
 
+On another machine the window drives (a remote space), svc works the same:
+it knows it is in the window from the herdr.space label on its terminal,
+runs services there with hc, reads the config the services mod mirrors to
+~/.local/state/herdr-app/services-mirror.json, and hands edits back to the
+mod (a request file plus an svc.req label), which saves services.json on the
+window's computer. show/dock only work on the window's computer.
+
 Running services (need the Herdr window, see `check`):
   svc check                         exit 0 if this terminal is shown in the Herdr app, else 2
   svc status [NAME ...]             state, exit code, terminal, port, URLs
@@ -41,8 +48,8 @@ Saved services (work anywhere):
 
 An edit to a running service applies at its next start; pass --restart to
 restart it now. Commands that need the window exit 2 when this terminal is
-not in the Herdr app (no $HC_TERMINAL_ID, or it is in no space of
-`herdr-app ls`) and no --space is given.
+not in the Herdr app (no $HC_TERMINAL_ID, or no Herdr space shows it) and
+no --space is given.
 
 Target (defaults: the space holding $HC_TERMINAL_ID, and the current folder):
   --space ID      Herdr space id from `herdr-app ls` (remote ids look like remote/sp…)
@@ -91,7 +98,37 @@ def mod_script(name):
 
 # ---- services.json ----------------------------------------------------------
 
+STATE = os.path.expanduser("~/.local/state/herdr-app")
+MIRROR = os.path.join(STATE, "services-mirror.json")
+_mode = None
+
+
+def mode():
+    """'window' when the Herdr window runs on this computer (services.json is
+    here), 'remote' when this is another machine the window drives (the
+    services mod mirrors the config to MIRROR), None when neither."""
+    global _mode
+    if _mode is None:
+        if herdr_spaces_raw() is not None:
+            _mode = "window"
+        elif mirror():
+            _mode = "remote"
+        else:
+            _mode = ""
+    return _mode or None
+
+
+def mirror():
+    try:
+        with open(MIRROR) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
 def load_config():
+    if mode() == "remote":
+        return (mirror() or {}).get("projects", {}) or {}
     try:
         with open(CONFIG) as f:
             return json.load(f).get("projects", {}) or {}
@@ -100,14 +137,16 @@ def load_config():
 
 
 def save_project(key, services):
+    services = [{k: v for k, v in s.items() if k != "source"}
+                for s in services if s.get("source") != "package.json"]
+    if mode() == "remote":
+        return request_save(key, services)
     try:
         with open(CONFIG) as f:
             data = json.load(f)
     except FileNotFoundError:
         data = {}
     projects = dict(data.get("projects") or {})
-    services = [{k: v for k, v in s.items() if k != "source"}
-                for s in services if s.get("source") != "package.json"]
     if services:
         projects[key] = services
     else:
@@ -124,6 +163,38 @@ def save_project(key, services):
     os.replace(tmp, path)
 
 
+def request_save(key, services):
+    """On a remote machine: hand the edit to the services mod in the window.
+    It sees the svc.req label on this terminal, reads the request file, saves
+    services.json on the window's computer, and acknowledges in the mirror."""
+    me = os.environ.get("HC_TERMINAL_ID")
+    if not me:
+        die("can't save from here: no $HC_TERMINAL_ID to signal the Herdr window")
+    nonce = new_id()[4:] + str(os.getpid())
+    os.makedirs(STATE, exist_ok=True)
+    req = os.path.join(STATE, f"services-request-{nonce}.json")
+    with open(req, "w") as f:
+        json.dump({"key": key, "services": services}, f)
+    sh(["hc", "label", me, f"svc.req={nonce}"])
+    try:
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            m = mirror() or {}
+            if nonce in (m.get("acks") or []):
+                return
+            if nonce in (m.get("rejected") or []):
+                die("the Herdr window rejected the change")
+            time.sleep(0.4)
+        die("the Herdr window didn't pick up the change within 10 s "
+            "(is the window open with the services panel in its layout?)")
+    finally:
+        sh(["hc", "label", me, "svc.req="], check=False)
+        try:
+            os.remove(req)
+        except OSError:
+            pass
+
+
 def new_id():
     n, digits, s = int(time.time() * 1000), "0123456789abcdefghijklmnopqrstuvwxyz", ""
     while n:
@@ -134,14 +205,26 @@ def new_id():
 
 # ---- where are we -------------------------------------------------------------
 
+_spaces = False
+
+
+def herdr_spaces_raw():
+    """Spaces from the window on this computer, or None when it isn't here."""
+    global _spaces
+    if _spaces is False:
+        _spaces = None
+        if shutil_which("herdr-app"):
+            r = sh(["herdr-app", "ls"], check=False)
+            if r.returncode == 0:
+                try:
+                    _spaces = json.loads(r.stdout).get("spaces", [])
+                except json.JSONDecodeError:
+                    pass
+    return _spaces
+
+
 def herdr_spaces():
-    r = sh(["herdr-app", "ls"], check=False) if shutil_which("herdr-app") else None
-    if not r or r.returncode != 0:
-        return []
-    try:
-        return json.loads(r.stdout).get("spaces", [])
-    except json.JSONDecodeError:
-        return []
+    return herdr_spaces_raw() or []
 
 
 def shutil_which(cmd):
@@ -149,15 +232,23 @@ def shutil_which(cmd):
     return shutil.which(cmd)
 
 
-def my_space(spaces):
+def my_space():
+    """The window space showing this terminal, as {id, machine, folder, tabs?}."""
     me = os.environ.get("HC_TERMINAL_ID")
     if not me:
         return None
-    for s in spaces:
-        for tab in s.get("tabs", []):
-            for t in tab.get("terminals", []):
-                if t.get("terminal") == me:
-                    return s
+    if mode() == "window":
+        for s in herdr_spaces():
+            for tab in s.get("tabs", []):
+                for t in tab.get("terminals", []):
+                    if t.get("terminal") == me:
+                        return s
+        return None
+    if mode() == "remote":
+        sp = (term_info(me).get("labels") or {}).get("herdr.space")
+        machine = (mirror() or {}).get("machine")
+        if sp and machine:
+            return {"id": f"{machine}/{sp}", "machine": machine, "folder": None}
     return None
 
 
@@ -178,32 +269,40 @@ def space_cwd(space):
     return None
 
 
-def git_root(folder, machine):
-    argv = (["hc", "exec", "--on", machine] if machine else []) + [
+def git_root(folder, on):
+    argv = (["hc", "exec", "--on", on] if on else []) + [
         "git", "-C", folder, "rev-parse", "--show-toplevel"]
     r = sh(argv, check=False)
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else folder
 
 
 def not_in_herdr():
-    die("not running inside the Herdr app window (this terminal is not in any "
-        "space of `herdr-app ls`); manage the command normally, or pass --space",
+    die("not running inside the Herdr app window (this terminal is not shown in "
+        "any Herdr space); manage the command normally, or pass --space",
         code=2, in_herdr=False)
 
 
 def resolve(args, need_space):
     projects = load_config()
     space = None
-    if args.space:
+    if args.space and mode() == "remote":
+        machine = (mirror() or {}).get("machine")
+        sid = args.space if "/" in args.space else f"{machine}/{args.space}"
+        space = {"id": sid, "machine": machine, "folder": None}
+    elif args.space:
         space = next((s for s in herdr_spaces() if s["id"] == args.space), None)
         if not space:
             die(f"no space {args.space} (see `herdr-app ls`)")
     elif need_space or os.environ.get("HC_TERMINAL_ID"):
-        space = my_space(herdr_spaces())
+        space = my_space()
     if not space and need_space:
         not_in_herdr()
     space = space or {}
     machine = space.get("machine") or None
+    if not space and mode() == "remote":
+        machine = (mirror() or {}).get("machine")
+    # The machine hc runs things on: none when we are on it ourselves.
+    on = machine if mode() == "window" else None
 
     if args.project:
         key = args.project
@@ -211,12 +310,13 @@ def resolve(args, need_space):
             machine, root = key.split(":", 1)
         else:
             machine, root = None, key
+        on = machine if mode() == "window" else None
     else:
-        folder = args.folder or (os.getcwd() if not machine else space.get("folder")
+        folder = args.folder or (os.getcwd() if not on else space.get("folder")
                                  or space_cwd(space))
         if not folder:
             die("no folder; pass --folder or --project")
-        root = git_root(folder, machine)
+        root = git_root(folder, on)
         key = f"{machine}:{root}" if machine else root
         if key not in projects:
             # Fall back to the closest saved project above the folder.
@@ -232,16 +332,16 @@ def resolve(args, need_space):
                 key, root = best
     saved = list(projects.get(key, []))
     saved_cmds = {s.get("command", "").strip() for s in saved}
-    pkg = [s for s in package_scripts(root, machine) if s["command"] not in saved_cmds]
-    return {"space": space.get("id"), "machine": machine, "root": root, "key": key,
+    pkg = [s for s in package_scripts(root, on) if s["command"] not in saved_cmds]
+    return {"space": space.get("id"), "machine": machine, "on": on, "root": root, "key": key,
             "services": saved + pkg, "saved": saved, "projects": projects}
 
 
-def package_scripts(root, machine):
+def package_scripts(root, on):
     path = os.path.join(root, "package.json")
     try:
-        if machine:
-            r = sh(["hc", "exec", "--on", machine, "cat", path], check=False)
+        if on:
+            r = sh(["hc", "exec", "--on", on, "cat", path], check=False)
             raw = r.stdout if r.returncode == 0 else ""
         else:
             raw = open(path).read()
@@ -328,15 +428,15 @@ def read_screen(address):
 _ts_hosts = {}
 
 
-def ts_host(machine):
-    if machine not in _ts_hosts:
-        argv = (["hc", "exec", "--on", machine] if machine else []) + ["tailscale", "status", "--json"]
+def ts_host(on):
+    if on not in _ts_hosts:
+        argv = (["hc", "exec", "--on", on] if on else []) + ["tailscale", "status", "--json"]
         r = sh(argv, check=False)
         try:
-            _ts_hosts[machine] = json.loads(r.stdout)["Self"]["DNSName"].rstrip(".")
+            _ts_hosts[on] = json.loads(r.stdout)["Self"]["DNSName"].rstrip(".")
         except (json.JSONDecodeError, KeyError, TypeError):
-            _ts_hosts[machine] = ""
-    return _ts_hosts[machine]
+            _ts_hosts[on] = ""
+    return _ts_hosts[on]
 
 
 def status_of(ctx, svc):
@@ -356,12 +456,12 @@ def status_of(ctx, svc):
         if port:
             st["port"] = port
             st["url"] = (f"http://localhost:{port}" if not ctx["machine"]
-                         else f"http://{ts_host(ctx['machine']) or ctx['machine']}:{port}")
+                         else f"http://{ts_host(ctx['on']) or ctx['machine']}:{port}")
     ts = find_term(ctx, svc, "ts")
     if ts:
         labels = term_info(ts["address"]).get("labels") or {}
         ts_port = labels.get("svc.tsPort") or labels.get("svc.localPort") or ""
-        host = ts_host(ctx["machine"])
+        host = ts_host(ctx["on"])
         st["tailscale"] = {"terminal": ts["address"], "port": ts_port,
                            "url": (f"https://{host}" + (f":{ts_port}" if ts_port and ts_port != "443" else ""))
                            if host else None}
@@ -373,8 +473,8 @@ def status_of(ctx, svc):
 def start_app(ctx, svc):
     kill_all(ctx, svc)
     argv = ["hc", "run", "--bg", "--json", "--no-parent", "--no-notify"]
-    if ctx["machine"]:
-        argv += ["--on", ctx["machine"]]
+    if ctx["on"]:
+        argv += ["--on", ctx["on"]]
     argv += [
         "--label", f"svc.space={ctx['space']}",
         "--label", f"svc.id={svc['id']}",
@@ -408,8 +508,8 @@ def start_ts(ctx, svc, local_port):
     if old:
         sh(["hc", "kill", old["address"]], check=False)
     argv = ["hc", "run", "--bg", "--json", "--no-parent", "--no-notify"]
-    if ctx["machine"]:
-        argv += ["--on", ctx["machine"]]
+    if ctx["on"]:
+        argv += ["--on", ctx["on"]]
     argv += [
         "--label", f"svc.space={ctx['space']}",
         "--label", f"svc.id={svc['id']}",
@@ -512,8 +612,9 @@ def main():
     a = p.parse_args()
 
     if a.action == "check":
-        space = my_space(herdr_spaces())
+        space = my_space()
         print(json.dumps({"in_herdr": bool(space), "space": (space or {}).get("id"),
+                          "machine": (space or {}).get("machine"),
                           "terminal": os.environ.get("HC_TERMINAL_ID")}))
         sys.exit(0 if space else 2)
     if a.action == "ls" and a.all:
@@ -585,6 +686,9 @@ def main():
             lines = _ANSI.sub("", read_screen(app["address"])).rstrip("\n").splitlines()
             print("\n".join(lines[-a.lines:]))
         else:
+            if mode() != "window":
+                die(f"`{a.action}` needs the Herdr window's computer; from here, open the "
+                    "service from the Services panel, or use `svc logs`")
             cmd = (["terminal.peek", "--terminal", app["address"]] if a.action == "show"
                    else ["terminal.keep", "--terminal", app["address"], "--place", "tab"])
             r = sh(["herdr-app", "do"] + cmd, check=False)

@@ -117,9 +117,15 @@ $SVC check     # exit 0: in Herdr (prints the space); exit 2: not in Herdr
 
 Being inside a herdr-core terminal (`$HC_TERMINAL_ID` is set) is not enough.
 `check` passes only when this terminal is shown in one of the app's spaces.
+Trust `check` over your own guesses. **On a remote machine** (a remote space,
+such as `remote`), `herdr-app` is not installed and `herdr-app ls` fails;
+that does *not* mean you are outside Herdr. `svc check` handles that case:
+it reads this terminal's `herdr.space` label and the config the services
+panel mirrors to that machine. There, `svc` works the same (runs services on
+that machine, sends edits back to the window). Only `show` and `dock` need
+the window's own computer.
 
-- **Not in Herdr** (`check` exits 2, `svc` or `herdr-app` is missing, or the
-  window isn't running): run the command the way you normally would, as a
+- **Not in Herdr** (`check` exits 2, or `svc` itself is missing): run the command the way you normally would, as a
   background shell command in the project folder. Use the Bash tool with
   `run_in_background`, which lets you read its output and stop or restart it.
   Get the command from `$SVC ls` if it works (it reads services.json for the

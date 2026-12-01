@@ -45,6 +45,16 @@ const RUN_SCRIPT = [
   'exit "$ec"',
 ].join("\n");
 
+// Remote machines can't read services.json (it lives here), so the panel
+// mirrors each machine's projects to it, and picks up edits that `svc` makes
+// there: svc writes a request file and labels its terminal svc.req=<nonce>.
+const MIRROR_SCRIPT = [
+  'd="$HOME/.local/state/herdr-app"; mkdir -p "$d" || exit 1',
+  'tmp="$d/.services-mirror.$$"',
+  'printf "%s" "$1" > "$tmp" && mv "$tmp" "$d/services-mirror.json"',
+].join("\n");
+const READ_REQUEST_SCRIPT = 'cat "$HOME/.local/state/herdr-app/services-request-$1.json"';
+
 const TS_SCRIPT = [
   'local_port="$1"; ts_port="${2:-$1}"',
   'printf "\\033[2m$ tailscale serve --https=%s %s\\033[0m\\n" "$ts_port" "$local_port"',
@@ -417,6 +427,9 @@ export default class Services extends View {
     this.confirmStopAll = false;
     this.cursor = -1;
     this.lastSpaceSig = "";
+    this.mirrored = new Map(); // machine -> last mirrored payload
+    this.acks = new Map(); // machine -> { ok: [nonce], rejected: [nonce] }
+    this.handledReqs = new Set(); // `${address}:${nonce}`
 
     const tick = (cx) => {
       this.reapClosedSpaces(cx);
@@ -426,6 +439,7 @@ export default class Services extends View {
         try {
           await this.scanRunningPorts();
           await loadConfig().catch(() => {});
+          await this.syncMachines().catch(() => {});
         } finally {
           this.scanning = false;
           cx.notify();
@@ -490,6 +504,48 @@ export default class Services extends View {
       }
     }
     if (changed) setShared("services.detectedPorts", current);
+  }
+
+  // Mirrors each connected machine's saved services to it, and applies the
+  // edits `svc` requests from there (only to that machine's own projects).
+  async syncMachines() {
+    const ready = machines().filter((m) => m.name && m.layout === "ready").map((m) => m.name);
+    for (const k of [...this.mirrored.keys()]) if (!ready.includes(k)) this.mirrored.delete(k);
+
+    const requests = terminals().filter((t) => t.state === "live" && t.labels?.["svc.req"] && termMachine(t.address));
+    for (const t of requests) {
+      const m = termMachine(t.address);
+      const nonce = String(t.labels["svc.req"]);
+      const handledKey = `${t.address}:${nonce}`;
+      if (this.handledReqs.has(handledKey) || !/^[a-z0-9]+$/.test(nonce) || !ready.includes(m)) continue;
+      this.handledReqs.add(handledKey);
+      let ok = false;
+      const r = await exec("sh", ["-c", READ_REQUEST_SCRIPT, "svc", nonce], { on: m }).catch(() => null);
+      if (r?.code === 0) {
+        try {
+          const req = JSON.parse(r.stdout);
+          if (typeof req?.key === "string" && req.key.startsWith(`${m}:`) && Array.isArray(req.services)) {
+            await saveProjectServices(req.key, req.services);
+            ok = true;
+          }
+        } catch {}
+      }
+      const acks = this.acks.get(m) ?? { ok: [], rejected: [] };
+      (ok ? acks.ok : acks.rejected).push(nonce);
+      acks.ok = acks.ok.slice(-20);
+      acks.rejected = acks.rejected.slice(-20);
+      this.acks.set(m, acks);
+    }
+
+    const projects = config().projects ?? {};
+    for (const m of ready) {
+      const mine = Object.fromEntries(Object.entries(projects).filter(([k]) => k.startsWith(`${m}:`)));
+      const acks = this.acks.get(m) ?? { ok: [], rejected: [] };
+      const payload = JSON.stringify({ machine: m, projects: mine, acks: acks.ok, rejected: acks.rejected });
+      if (this.mirrored.get(m) === payload) continue;
+      const r = await exec("sh", ["-c", MIRROR_SCRIPT, "svc", payload], { on: m }).catch(() => null);
+      if (r?.code === 0) this.mirrored.set(m, payload);
+    }
   }
 
   locate(cx, force = false) {

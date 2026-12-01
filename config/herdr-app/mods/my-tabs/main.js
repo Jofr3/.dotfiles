@@ -18,6 +18,9 @@ function applyPanel(want) {
   if (want) { run("layout.select", { stack: "panel-body", child: want }); run("layout.show", { id: "panel" }); }
   else run("layout.hide", { id: "panel" });
 }
+function togglePanel(id) {
+  applyPanel(shownPanel(layout()) === id ? null : id);
+}
 function goToSpace(id) {
   const m = memory();
   if (id in m) applyPanel(m[id]);
@@ -50,6 +53,7 @@ export default class Tabs extends View {
     cx.spawn(async () => {
       for (;;) {
         const command = await nextCommand();
+        if (command.startsWith("panel-")) { togglePanel(command.slice(6)); continue; }
         if (command === "agent-next" || command === "agent-prev") { goToAgent(command === "agent-next" ? 1 : -1); continue; }
         const list = spaces(), at = list.findIndex((s) => s.active);
         if (!list.length) continue;

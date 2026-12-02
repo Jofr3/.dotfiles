@@ -208,6 +208,33 @@ function detectPortFromText(text) {
   return found;
 }
 
+// Fallback when the URL has scrolled out of the terminal (a service from an
+// earlier session): ask the machine which TCP ports the terminal's processes
+// listen on. Picks the earliest-started listening process, then its lowest
+// port, skipping the Node inspector. Linux only (/proc + ss).
+const LISTEN_SCRIPT = [
+  'exec 2>/dev/null; tid="$1"',
+  'pids=$(for p in /proc/[0-9]*; do tr "\\0" "\\n" < "$p/environ" 2>/dev/null | grep -qx "HC_TERMINAL_ID=$tid" && echo "${p#/proc/}"; done)',
+  '[ -n "$pids" ] || exit 0',
+  'if command -v ss >/dev/null 2>&1; then',
+  '  ss -ltnpH 2>/dev/null | while read -r _ _ _ local _ users; do',
+  '    port="${local##*:}"',
+  '    for pid in $pids; do case "$users" in *"pid=$pid,"*) echo "$pid $port";; esac; done',
+  '  done',
+  'fi',
+].join("\n");
+
+async function detectListeningPort(address) {
+  const machine = termMachine(address);
+  const tid = machine ? address.slice(machine.length + 1) : address;
+  const r = await exec("sh", ["-c", LISTEN_SCRIPT, "listen", tid], machine ? { on: machine } : {}).catch(() => null);
+  if (!r || r.code !== 0) return "";
+  const rows = r.stdout.split("\n").map((l) => l.trim().split(/\s+/).map(Number))
+    .filter(([pid, port]) => pid > 0 && port > 0 && port !== 9229)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return rows.length ? String(rows[0][1]) : "";
+}
+
 function accessUrl(machine, svc, st, ts) {
   if (ts?.url) return ts.url;
   const port = effectivePort(svc, st);
@@ -419,6 +446,7 @@ export default class Services extends View {
     this.cache = new Map(); // `${machine ?? ""}:${cwd}` -> { root, hasFlake, scripts }
     this.tsChecked = new Set();
     this.autoTsStarted = new Set();
+    this.listenProbed = new Map(); // terminal -> last listening-port probe (ms)
     this.killing = new Set();
     this.scanning = false;
     this.showSaved = true;
@@ -472,8 +500,11 @@ export default class Services extends View {
     const prev = shared("services.detectedPorts") ?? {};
     const current = {};
     let changed = false;
+    // A machine still connecting has no terminals yet: keep its ports.
+    const readyMachines = new Set(machines().filter((m) => m.name && m.layout === "ready").map((m) => m.name));
     for (const [addr, port] of Object.entries(prev)) {
-      if (liveAddrs.has(addr)) current[addr] = port;
+      const m = termMachine(addr);
+      if (liveAddrs.has(addr) || (m && !readyMachines.has(m))) current[addr] = port;
       else changed = true;
     }
     const savedList = Object.values(config().projects ?? {}).flat();
@@ -488,7 +519,11 @@ export default class Services extends View {
       if (!force && current[t.address] && !needsTs) continue;
       const r = await hc(["read", t.address]).catch(() => null);
       if (!r || r.code !== 0) continue;
-      const port = detectPortFromText(r.stdout);
+      let port = detectPortFromText(r.stdout);
+      if (!port && Date.now() - (this.listenProbed.get(t.address) ?? 0) > 20000) {
+        this.listenProbed.set(t.address, Date.now());
+        port = await detectListeningPort(t.address);
+      }
       if (!port) continue;
       if (current[t.address] !== port) {
         current[t.address] = port;

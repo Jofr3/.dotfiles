@@ -210,14 +210,21 @@ function detectPortFromText(text) {
 
 // Fallback when the URL has scrolled out of the terminal (a service from an
 // earlier session): ask the machine which TCP ports the terminal's processes
-// listen on. Picks the earliest-started listening process, then its lowest
-// port, skipping the Node inspector. Linux only (/proc + ss).
+// listen on (found by their HC_TERMINAL_ID). Picks the earliest-started
+// listening process, then its lowest port, skipping the Node inspector.
+// Linux: /proc + ss. macOS: ps -E + lsof.
 const LISTEN_SCRIPT = [
   'exec 2>/dev/null; tid="$1"',
-  'pids=$(for p in /proc/[0-9]*; do tr "\\0" "\\n" < "$p/environ" 2>/dev/null | grep -qx "HC_TERMINAL_ID=$tid" && echo "${p#/proc/}"; done)',
-  '[ -n "$pids" ] || exit 0',
-  'if command -v ss >/dev/null 2>&1; then',
-  '  ss -ltnpH 2>/dev/null | while read -r _ _ _ local _ users; do',
+  'if [ "$(uname)" = Darwin ]; then',
+  '  pids=$(ps -Eww -ax -o pid= -o command= | grep -E "(^| )HC_TERMINAL_ID=$tid( |$)" | awk "{print \\$1}")',
+  '  [ -n "$pids" ] || exit 0',
+  '  lsof -nP -a -iTCP -sTCP:LISTEN -p "$(echo $pids | tr " " ",")" -Fpn | while read -r line; do',
+  '    case "$line" in p*) pid="${line#p}";; n*) echo "$pid ${line##*:}";; esac',
+  '  done',
+  'else',
+  '  pids=$(for p in /proc/[0-9]*; do tr "\\0" "\\n" < "$p/environ" 2>/dev/null | grep -qx "HC_TERMINAL_ID=$tid" && echo "${p#/proc/}"; done)',
+  '  [ -n "$pids" ] || exit 0',
+  '  ss -ltnpH | while read -r _ _ _ local _ users; do',
   '    port="${local##*:}"',
   '    for pid in $pids; do case "$users" in *"pid=$pid,"*) echo "$pid $port";; esac; done',
   '  done',

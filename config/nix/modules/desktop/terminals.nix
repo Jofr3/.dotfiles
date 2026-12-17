@@ -22,7 +22,6 @@
             term = "foot";
             font = lib.mkForce "FiraCodeNerdFontMono:size=10";
             line-height = 11;
-            # niri's window rule matches app-id="terminal".
             app-id = "terminal";
           };
           cursor.style = "beam";

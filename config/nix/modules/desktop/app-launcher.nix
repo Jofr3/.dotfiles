@@ -25,7 +25,10 @@
           workspace = "mail";
         };
         VSCode = "code";
-        herdr = "herdr-app";
+        herdr = {
+          command = "herdr-app";
+          workspace = "code";
+        };
         Bitwarden = "bitwarden";
         Postman = "postman";
         "1Password" = "1password";
@@ -74,7 +77,7 @@
     {
       home.packages = [ appsLauncher ];
 
-      wayland.windowManager.niri.settings.binds."Super+Y".spawn = [
+      wayland.windowManager.niri.settings.binds."Super+E".spawn = [
         "${appsLauncher}/bin/apps-launcher"
       ];
     };

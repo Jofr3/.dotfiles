@@ -118,19 +118,7 @@
             }
             {
               workspace = {
-                _args = [ "terminal" ];
-                open-on-output = "HDMI-A-1";
-              };
-            }
-            {
-              workspace = {
                 _args = [ "code" ];
-                open-on-output = "HDMI-A-1";
-              };
-            }
-            {
-              workspace = {
-                _args = [ "database" ];
                 open-on-output = "HDMI-A-1";
               };
             }
@@ -158,20 +146,14 @@
             }
             {
               window-rule = {
-                match._props.app-id = "terminal";
-                open-on-workspace = "terminal";
-              };
-            }
-            {
-              window-rule = {
                 match._props.app-id = "code";
                 open-on-workspace = "code";
               };
             }
             {
               window-rule = {
-                match._props.app-id = "DBeaver";
-                open-on-workspace = "database";
+                match._props.app-id = "herdr-app";
+                open-on-workspace = "code";
               };
             }
           ];
@@ -182,11 +164,8 @@
 
             # Workspaces
             "Super+M".focus-workspace = "mail";
-            # Super+W and Super+D are taken by keyboard mouse control (ydotool.nix).
-            # "Super+W".focus-workspace = "chrome";
-            "Super+T".focus-workspace = "terminal";
-            "Super+C".focus-workspace = "code";
-            # "Super+D".focus-workspace = "database";
+            "Super+C".focus-workspace = "chrome";
+            "Super+N".focus-workspace = "code";
 
             # Overview
             "Super+Space".toggle-overview = { };

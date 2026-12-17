@@ -42,7 +42,9 @@
           cursor = {
             xcursor-theme = "Vanilla-DMZ";
             xcursor-size = 24;
-            hide-when-typing = { };
+            # Off: niri hides the cursor on every key press, including Super,
+            # which makes keyboard mouse control (ydotool.nix) flicker.
+            # hide-when-typing = { };
           };
 
           input = {
@@ -180,10 +182,11 @@
 
             # Workspaces
             "Super+M".focus-workspace = "mail";
-            "Super+W".focus-workspace = "chrome";
+            # Super+W and Super+D are taken by keyboard mouse control (ydotool.nix).
+            # "Super+W".focus-workspace = "chrome";
             "Super+T".focus-workspace = "terminal";
             "Super+C".focus-workspace = "code";
-            "Super+D".focus-workspace = "database";
+            # "Super+D".focus-workspace = "database";
 
             # Overview
             "Super+Space".toggle-overview = { };

@@ -37,7 +37,7 @@
         screenshotSatty
       ];
 
-      wayland.windowManager.niri.settings.binds."Super+S".spawn = [
+      wayland.windowManager.niri.settings.binds."Super+F".spawn = [
         "${screenshotSatty}/bin/screenshot-satty"
       ];
     };

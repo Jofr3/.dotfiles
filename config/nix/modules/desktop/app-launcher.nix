@@ -74,7 +74,7 @@
     {
       home.packages = [ appsLauncher ];
 
-      wayland.windowManager.niri.settings.binds."Super+O".spawn = [
+      wayland.windowManager.niri.settings.binds."Super+Y".spawn = [
         "${appsLauncher}/bin/apps-launcher"
       ];
     };

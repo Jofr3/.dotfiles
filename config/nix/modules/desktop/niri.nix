@@ -181,7 +181,7 @@
             # Workspaces
             "Super+M".focus-workspace = "mail";
             "Super+W".focus-workspace = "chrome";
-            "Super+I".focus-workspace = "terminal";
+            "Super+T".focus-workspace = "terminal";
             "Super+C".focus-workspace = "code";
             "Super+D".focus-workspace = "database";
 
@@ -205,7 +205,7 @@
             "Super+Ctrl+L".set-column-width = "+10%";
 
             # Maximize
-            "Super+F".maximize-column = { };
+            "Super+Shift+F".maximize-column = { };
 
             # Brightness
             "Super+Left".spawn = [
@@ -238,7 +238,7 @@
 
             # Launchers
             "Super+Return".spawn = [ "foot" ];
-            "Super+U".spawn = [
+            "Super+Shift+B".spawn = [
               "bash"
               "${dotfiles}/scripts/bookmarks-launcher.sh"
             ];

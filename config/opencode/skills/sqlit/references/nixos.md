@@ -19,8 +19,8 @@ the bundled driver with `ldd`, then invokes the real `sqlit` CLI once. It does
 not connect using a Python driver, install dependencies, or persist settings.
 
 From the process that creates the temporary profile, replace the CLI invocation
-with this argument list, where `skill_root` is this skill's directory
-(`${CLAUDE_SKILL_DIR}` in SKILL.md, typically `~/.claude/skills/sqlit`):
+with this argument list. Resolve `skill_root` from the base directory reported
+when this skill is loaded (typically `~/.config/opencode/skills/sqlit`):
 
 ```python
 result = subprocess.run(
@@ -37,7 +37,7 @@ Keep credentials out of CLI arguments and redact captured errors as usual.
 For a local diagnostic with no database access:
 
 ```bash
-python3 ~/.claude/skills/sqlit/scripts/sqlit_nixos.py --check-runtime
+python3 "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/sqlit/scripts/sqlit_nixos.py" --check-runtime
 ```
 
 Do not save `/nix/store/<hash>-...` paths in the skill or application settings:

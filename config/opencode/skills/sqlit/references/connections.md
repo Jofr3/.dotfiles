@@ -109,8 +109,9 @@ settings in `connection["options"]`; SQL Server SQL authentication uses
 `{"auth_type": "sql"}` alongside its TLS settings. Extend the profile using the
 installed schema when an actual connection requires SSH or another feature.
 For NixOS SQL Server, replace the `"sqlit"` executable in the subprocess argument
-list with `sys.executable, "/absolute/skill/path/scripts/sqlit_nixos.py"`, retaining
-the same arguments and environment; see [nixos.md](nixos.md). For connection-only
+list with `sys.executable, str(skill_root / "scripts/sqlit_nixos.py")`, where
+`skill_root` is this skill's absolute directory, reported as the base
+directory when the skill is loaded. Retain the same arguments and environment; see [nixos.md](nixos.md). For connection-only
 tests, add a subprocess timeout (for example 45 seconds); a timeout does not
 establish whether credentials are valid. Do not apply this probe timeout to
 arbitrary queries or retry writes automatically.

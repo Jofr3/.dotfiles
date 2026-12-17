@@ -16,6 +16,7 @@
         yazi.source = "${dotfiles}/config/yazi";
         herdr.source = "${dotfiles}/config/herdr";
         herdr-app.source = "${dotfiles}/config/herdr-app";
+        opencode.source = "${dotfiles}/config/opencode";
       };
 
       home.file.".claude" = {

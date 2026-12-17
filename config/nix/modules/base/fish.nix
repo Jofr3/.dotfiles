@@ -35,6 +35,7 @@
           co = "npx -y @anthropic-ai/claude-code --chrome";
           npi = "npx -y @mariozechner/pi-coding-agent";
           cc = "npx -y @anthropic-ai/claude-code";
+          op = "opencode";
           sd = "shutdown now";
           rb = "sudo reboot now";
           p = "sudo lsof -i -P -n";

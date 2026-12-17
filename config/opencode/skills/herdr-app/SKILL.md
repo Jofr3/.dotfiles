@@ -37,7 +37,7 @@ focused pane.
 
 ```sh
 herdr-app do space.new --name api --folder /path/to/api
-herdr-app do tab.new --name "fix login" --argv '["claude"]' --task "Look at the login bug"
+herdr-app do tab.new --name "fix login" --argv '["opencode"]' --task "Look at the login bug"
 herdr-app do pane.split --direction right --pane p12
 herdr-app do agent.focus --terminal t7
 ```
@@ -98,8 +98,8 @@ stored in `~/.config/herdr-app/services.json`, keyed by project. **package.json
 scripts** (id `pkg:<script>`, run as `npm run <script>`) the panel also
 lists and runs without saving. Running any project command that keeps going
 or takes a while counts: a dev server, `npm run <app>:android` to a device,
-a watcher, an emulator. So does anything you would otherwise start with
-`run_in_background` or watch with Monitor. Anything the person asks about one
+a watcher, an emulator. So does anything you would otherwise start as a
+background shell command and watch. Anything the person asks about one
 goes through the `svc` helper. That includes start, stop, restart, status, logs, showing it,
 Tailscale on/off, editing its command/name/port/nix setting, and adding or
 removing one. "Start the dev environment", "stop the google ping", "restart
@@ -126,8 +126,8 @@ that machine, sends edits back to the window). Only `show` and `dock` need
 the window's own computer.
 
 - **Not in Herdr** (`check` exits 2, or `svc` itself is missing): run the command the way you normally would, as a
-  background shell command in the project folder. Use the Bash tool with
-  `run_in_background`, which lets you read its output and stop or restart it.
+  background shell command in the project folder, using the shell tool's
+  background mode, so you can read its output and stop or restart it.
   Get the command from `$SVC ls` if it works (it reads services.json for the
   current folder even outside Herdr). Otherwise use the project's usual dev
   script. If the project has a `flake.nix` and you aren't already in a nix

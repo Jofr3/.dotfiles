@@ -12,6 +12,8 @@ config/claude/statsig/
 config/claude/telemetry/
 config/claude/history.jsonl
 config/claude/mcp-needs-auth-cache.json
+config/claude/rm-guard/
+config/claude/cc-plugin-buddy/
 
 # Generated extension dependencies and downloaded runtimes
 node_modules/

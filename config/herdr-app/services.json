@@ -71,6 +71,42 @@
         "port": "",
         "tsPort": "",
         "tailscale": true
+      },
+      {
+        "id": "svc_mxmy4q6i",
+        "name": "remote android",
+        "command": "bun run android:serve",
+        "nix": "on",
+        "port": "",
+        "tsPort": "",
+        "tailscale": false
+      },
+      {
+        "id": "svc_mxmyaiyy",
+        "name": "install on laptop device",
+        "command": "env ADB_SERVER_SOCKET=tcp:100.111.116.50:5037 bun run android:dev",
+        "nix": "auto",
+        "port": "",
+        "tsPort": "",
+        "tailscale": false
+      },
+      {
+        "id": "svc_mxn4elnb",
+        "name": "android dev on laptop device",
+        "command": "env ADB_SERVER_SOCKET=tcp:100.111.116.50:5037 bun run android:dev",
+        "nix": "auto",
+        "port": "",
+        "tsPort": "",
+        "tailscale": false
+      },
+      {
+        "id": "svc_mxr6oxsp",
+        "name": "studio",
+        "command": "cd .claude/worktrees/side-work && bun run studio",
+        "nix": "auto",
+        "port": "5190",
+        "tsPort": "",
+        "tailscale": true
       }
     ],
     "/home/jofre/.dotfiles": [
@@ -99,6 +135,28 @@
         "name": "mercatdelclot:ios",
         "command": "npm run mercatdelclot:ios",
         "nix": "off",
+        "port": "",
+        "tsPort": "",
+        "tailscale": false
+      }
+    ],
+    "remote:/home/jofre/projects/lexio": [
+      {
+        "id": "svc_mxfufzd3",
+        "name": "dev",
+        "command": "npm run dev -- --host 127.0.0.1",
+        "nix": "auto",
+        "port": "5173",
+        "tsPort": "",
+        "tailscale": true
+      }
+    ],
+    "/home/jofre/lsw/myproductium_app": [
+      {
+        "id": "svc_mxirsnpc",
+        "name": "live",
+        "command": "npm run live",
+        "nix": "auto",
         "port": "",
         "tsPort": "",
         "tailscale": false

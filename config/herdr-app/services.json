@@ -102,7 +102,7 @@
       {
         "id": "svc_mxr6oxsp",
         "name": "studio",
-        "command": "cd .claude/worktrees/side-work && bun run studio",
+        "command": "bun run studio",
         "nix": "auto",
         "port": "5190",
         "tsPort": "",

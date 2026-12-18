@@ -17,12 +17,17 @@ Files in this skill:
 - `references/access.md`: how to reach each source (WebFetch, markdown
   endpoints, headless browser, MCP) and how to *see* images.
 - `references/playbooks.md`: step-by-step recipes per task type.
+- `references/sweep.md`: **the research sweep**: six lanes (shipped
+  products, showcases, component polish, typography, principles, platform),
+  which lanes each task needs, and fast entry points. Read it at step 2.
 - `references/craft.md`: offline baseline of heuristics, laws, WCAG numbers,
   and type, color, spacing and motion rules. Use it without fetching anything.
 - `scripts/look.sh`: renders any URL in headless Chromium. `shot` and `both`
   save a screenshot (plus text), `text` returns the text, and `audit` runs a
   contrast audit of every visible text element. Each mode except `text` warns
-  when a font stack falls back to the wrong kind of face. Use it for JS-only
+  when a font stack falls back to the wrong kind of face. `sheet` puts
+  several pages (or image URLs) into one contact-sheet image in one browser
+  session, which is the cheap way to scan many sources. Use it for JS-only
   or bot-protected sites, for any gallery, and for your own UI.
 - `scripts/contrast.py FG BG [FG BG …] [--large|--ui]`: WCAG ratios for
   colour pairs (hex, rgb, hsl, oklch, alpha). Use it for tokens, mock-ups
@@ -78,21 +83,30 @@ are in `references/access.md`.
    "better" means here: clarity, conversion, density, delight, trust or
    accessibility. If you are changing existing UI, look at it first. Run the
    app or screenshot it with `look.sh`, and read its tokens and components.
-2. **Pick 2–4 sources** from the map. Use at least one shipped-product source
-   for pattern work. Add a showcase only when the visual bar matters. Add a
-   guide whenever there is a usability or accessibility question.
-3. **Research, then write reference notes.** Gather **5–10 references across
-   several products**, never one. Look at them (images, not just titles).
-   Then, before designing anything, **write the notes out** in your reply or
-   in a scratch file, one numbered line per keeper:
-   `R1 · App · link · what it does · what to take or avoid`
-   (for example "R3 · ElevenReader · <url> · controls in a bottom sheet over
-   cover art · take: thumb-reach sheet; avoid: art-heavy top"). Keep 4–8
-   notes, drop references that taught nothing, and include at least one
-   "avoid". Notes you never use later were wasted research. If the search
-   turned up nothing useful, say so and continue from the project and
-   principles.
-4. **Synthesize a direction.** Write a short brief before you code: the
+2. **Sweep the lanes** in `references/sweep.md`. Each task size has a set
+   of lanes in scope: A shipped products, B showcases, C component polish
+   (shadcn, Radix), D typography, E principles (NN/g, Laws of UX, WCAG),
+   F platform (HIG, M3). Explorations, variants, restyles and brand work use
+   **all six**. Sources outside the exact domain are welcome: note what
+   *transfers*. Batch the visual lanes into `look.sh sheet` calls, and run
+   the MCP queries in parallel. Budget about 3–5 minutes.
+3. **Write `NOTES.md`. This is a gate: no design file (HTML, CSS, layers,
+   code) may be created before it exists.** Put it in a scratch directory,
+   `${TMPDIR:-/tmp}/design-<task>/`, together with the mock-ups. Mock-ups
+   go into the repo only if the user asks. It holds, in this order:
+   - **Diagnosis** of the current design, if there is one: `D1 …`, `D2 …`
+   - **Reference notes**, one line per keeper:
+     `R1 · lane · source · link · what it does · take/avoid`
+     (for example "R3 · A · ElevenReader · <url> · controls in a bottom sheet
+     over cover art · take: thumb-reach sheet"). Keep 5–12 notes, with at
+     least one "avoid".
+   - **Lane coverage:** one line per lane in scope, listing its R-notes, or
+     "nothing transferable, because …". No lane is skipped silently.
+   - **Theses or decisions**, each ending with its sources (`R3`, `D1`,
+     SPEC, a principle, or "own judgement").
+   Update the file as you go, and quote it in the report. If you notice you
+   have started building without it, stop and write it first.
+4. **Synthesize a direction** (in `NOTES.md`). Write a short brief before you code: the
    pattern you chose and why, the key decisions (layout, type scale, color
    roles, density, radius, motion), and what you deliberately rejected.
    **Each decision names its source:** a note (`R3`), the project (SPEC, a
@@ -121,8 +135,9 @@ are in `references/access.md`.
    **at least one fix pass** even for mock-ups; usually 2–3 passes in total.
    The full checklist is in `references/craft.md`.
 7. **Report** what you changed, which references informed what (each with
-   its link), the must-check results (contrast numbers, what failed and was
-   fixed), and anything left unverified.
+   its link), the **lane coverage** from `NOTES.md` (which lanes gave what,
+   and which gave nothing), the must-check results (contrast numbers, what
+   failed and was fixed), and anything left unverified.
 
 ### Must-check list (step 6)
 
@@ -163,7 +178,9 @@ are in `references/access.md`.
     against it. Don't rely on memory.
 
 Scale the process to the task. For a one-line tweak, look at the current UI,
-make the change and verify it. For "design our onboarding", do the full loop.
+make the change and verify it; no sweep or `NOTES.md` is needed. For a new
+screen or anything larger, the sweep and the `NOTES.md` gate apply, with the
+lanes `sweep.md` lists for that task size.
 
 ## Rules
 

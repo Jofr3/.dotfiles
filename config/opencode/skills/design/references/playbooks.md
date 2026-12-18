@@ -50,7 +50,9 @@ explore different answers.
    R4 + paper theme"). Use reference notes, project sources, principles or
    "own judgement". If two theses sound alike, change one. If no thesis
    draws on a reference note, the research was wasted: use it, or say why
-   it didn't help.
+   it didn't help. Across the set, the theses draw on **at least four
+   different lanes** (see `sweep.md`), and at least one draws on lane B
+   (showcases). All of this goes in `NOTES.md` before any mock-up exists.
 4. Make **at least one variant bold** (a direction the user would not have
    thought of), and keep **one close to the current design** as a control.
    **The bold variant does not come from shipped-app conventions.** Mobbin,

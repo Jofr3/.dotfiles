@@ -5,6 +5,27 @@
       "mobbin": {
         "type": "remote",
         "url": "https://api.mobbin.com/mcp"
+      },
+      "saasframe": {
+        "type": "remote",
+        "url": "https://www.saasframe.io/api/mcp/pro"
+      },
+      "pixlpin": {
+        "type": "remote",
+        "url": "https://pixlpin.com/api/mcp"
+      },
+      "refero": {
+        "type": "remote",
+        "url": "https://api.refero.design/mcp"
+      },
+      "shadcn": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "shadcn@latest",
+          "mcp"
+        ]
       }
     }
   }

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Render a page in headless Chromium and save a screenshot and/or its text.
+# Use for JS-only or bot-protected sites (Material 3, Dribbble, Refero, Mobbin)
+# and for any gallery where the images are the point.
+#
+#   look.sh shot <url> [out.png] [--full] [--mobile] [--dark] [--wait ms]
+#   look.sh text <url> [--wait ms]
+#   look.sh both <url> [out.png] [--full] [--mobile] [--dark] [--wait ms]
+#
+# Prints the screenshot path. View it with the read tool.
+set -euo pipefail
+
+mode=${1:-}; url=${2:-}
+[[ -z $mode || -z $url ]] && { sed -n '2,10p' "$0"; exit 2; }
+shift 2
+
+out=""; full=""; mobile=""; dark=""; wait=3500
+while (($#)); do
+  case $1 in
+    --full) full="--full" ;;
+    --mobile) mobile=1 ;;
+    --dark) dark=1 ;;
+    --wait) wait=$2; shift ;;
+    *) out=$1 ;;
+  esac
+  shift
+done
+
+# The browser agent-browser downloads cannot run on NixOS; use a Nix Chromium.
+if [[ -z ${AGENT_BROWSER_EXECUTABLE_PATH:-} ]]; then
+  if command -v chromium >/dev/null; then
+    AGENT_BROWSER_EXECUTABLE_PATH=$(command -v chromium)
+  else
+    AGENT_BROWSER_EXECUTABLE_PATH=$(nix build nixpkgs#chromium --no-link --print-out-paths 2>/dev/null | head -1)/bin/chromium
+  fi
+  export AGENT_BROWSER_EXECUTABLE_PATH
+fi
+
+session="design-look-$$"
+ab() { agent-browser --session "$session" "$@"; }
+trap 'ab close >/dev/null 2>&1 || true' EXIT
+
+dir=${TMPDIR:-/tmp}/design-look
+mkdir -p "$dir"
+[[ -z $out ]] && out="$dir/$(printf '%s' "$url" | sed -E 's#https?://##; s#[^A-Za-z0-9]+#-#g' | cut -c1-80).png"
+
+ab open "about:blank" >/dev/null
+if [[ -n $mobile ]]; then ab set device "iPhone 16 Pro" >/dev/null; else ab set viewport 1440 900 >/dev/null; fi
+[[ -n $dark ]] && ab set media dark >/dev/null
+ab open "$url" >/dev/null
+ab wait "$wait" >/dev/null
+
+# Best-effort consent banner dismissal so it doesn't cover the content.
+# Prefers rejecting. `find` pierces shadow roots and fails instantly on a miss.
+for label in "Reject all" "Reject All" "Decline" "Necessary only" "Accept all" "Accept All" "Got it" "Accept"; do
+  if ab find text "$label" click >/dev/null 2>&1; then ab wait 600 >/dev/null; break; fi
+done
+
+case $mode in
+  shot) ab screenshot $full "$out" >/dev/null; echo "$out" ;;
+  text) ab get text body ;;
+  both) ab screenshot $full "$out" >/dev/null; echo "$out"; echo "-----"; ab get text body ;;
+  *) echo "unknown mode: $mode" >&2; exit 2 ;;
+esac

@@ -27,7 +27,11 @@ Configured globally in `~/.config/opencode/opencode.json`, all signed in
 - Nicelydone is not configured. Use `examples.md` and the browser.
 
 In Code Mode, call these as `tools.<server>.<tool>(…)` inside `execute`. Use
-`search({namespace: "<server>"})` to see their signatures. If a call fails
+`search({namespace: "<server>"})` to see their signatures. **Read the
+signature before the first call and use only the enum values it lists.**
+For example, Pixlpin's `app_categories` has no "Books"; the nearest are
+"Reference", "Education" and "News". A rejected call wastes a turn, and on
+some servers it may use up quota. If a call fails
 with an auth error, the user can sign in again with `/mcps`. When OpenCode
 runs on a remote host, the browser's redirect to `127.0.0.1:<port>/callback`
 fails: copy that URL and paste it into the waiting `/mcps` prompt. Do not ask
@@ -120,6 +124,26 @@ Then **view the PNG with the read tool**. The script:
   dismiss cookie banners. `--wait <ms>` extends the render wait, which slow
   SPAs need (default 3500).
 - runs an isolated session per call and closes it on exit.
+
+Checks:
+
+```bash
+$S audit "http://localhost:3000/login" --mobile     # contrast of every visible text element
+python3 -I ~/.config/opencode/skills/design/scripts/contrast.py '#777066' '#f5f0e6'   # a token pair
+```
+
+`audit` prints JSON rows sorted worst first (fg, bg, ratio, size, required
+ratio, sample text) and a `fails` count. Rows over background images say
+`unknown bg`: check those in the screenshot. Canvas and WebGL designs
+(design tools, the Lectio studio) are not DOM text, so check their colours
+with `contrast.py`.
+
+**Fonts.** `shot`, `both` and `audit` print a `FONT CHECK` warning when a
+font stack the page uses falls back to a different kind of face. A
+`WRONG FACE` warning means the screenshot cannot be trusted for typography.
+The NixOS hosts get Noto Serif, Noto Sans, Liberation, DejaVu and Noto Color
+Emoji from `config/nix/modules/base/fonts.nix`. macOS-only faces (SF,
+Iowan, Menlo) still fall back to those, and that is expected.
 
 For multi-step browsing (open a gallery, click into an item, scroll),
 use `agent-browser` directly with the same `AGENT_BROWSER_EXECUTABLE_PATH`.

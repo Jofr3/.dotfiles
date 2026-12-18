@@ -22,6 +22,46 @@ order, and what to produce. They all run inside the core loop in SKILL.md
    After each batch, re-screenshot and compare before and after.
 5. Report the before and after, the problems fixed, and the references used.
 
+## Generate N variants ("make 5 versions of X")
+
+The risk is N rearrangements of the same parts: same components, same
+type, same colours, different alignment. Variants are only useful if they
+explore different answers.
+
+1. **Pin down what is fixed:** content and requirements that cannot change
+   (the required actions, the auth providers, the brand mark, the platform).
+   Everything else is open.
+2. **Choose the axes.** Spread the variants across these:
+   - **Layout and structure:** centred, left-aligned, split, bottom sheet,
+     full-bleed media, multi-step compared with single step.
+   - **Hierarchy:** which action leads, and how much the secondary actions
+     recede.
+   - **Typography:** a type-led display face compared with a quiet UI face;
+     scale contrast; case and tracking.
+   - **Colour and surface:** monochrome, one accent used boldly, a tinted or
+     paper background, dark-first, imagery.
+   - **Density and tone:** spacious and editorial compared with compact and
+     utilitarian; copy voice.
+   - **Platform idiom:** strict M3/HIG components compared with a
+     brand-custom look.
+3. **Make each variant differ from every other on at least 2 axes.** Write a
+   one-line thesis per variant ("Type-led: an oversized serif statement,
+   controls quiet below") before building. If two theses sound alike, change
+   one.
+4. Make **at least one variant bold** (a direction the user would not have
+   thought of), and keep **one close to the current design** as a control.
+5. Hold every variant to the same bar: tokens or a deliberate departure from
+   them, the must-check list, and real states. A bold variant must still pass
+   contrast.
+6. Render them side by side, run the must-check list on each, fix, and
+   re-render.
+7. Present a comparison table: variant, thesis, axes changed, references
+   (linked), trade-offs, and must-check results. Recommend one, with the
+   reason.
+
+Ask before adding things the request did not include, such as new copy,
+legal lines or extra screens. If you do add them, flag them in the report.
+
 ## Design a new screen or component
 
 1. Frame the job of the screen: one primary action, the data shown, its

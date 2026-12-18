@@ -6,12 +6,13 @@
 #   look.sh shot <url> [out.png] [--full] [--mobile] [--dark] [--wait ms]
 #   look.sh text <url> [--wait ms]
 #   look.sh both <url> [out.png] [--full] [--mobile] [--dark] [--wait ms]
+#   look.sh audit <url> [--mobile] [--dark] [--wait ms]   contrast + font check
 #
 # Prints the screenshot path. View it with the read tool.
 set -euo pipefail
 
 mode=${1:-}; url=${2:-}
-[[ -z $mode || -z $url ]] && { sed -n '2,10p' "$0"; exit 2; }
+[[ -z $mode || -z $url ]] && { sed -n '2,11p' "$0"; exit 2; }
 shift 2
 
 out=""; full=""; mobile=""; dark=""; wait=3500
@@ -56,9 +57,23 @@ for label in "Reject all" "Reject All" "Decline" "Necessary only" "Accept all" "
   if ab find text "$label" click >/dev/null 2>&1; then ab wait 600 >/dev/null; break; fi
 done
 
+here=$(cd "$(dirname "$0")" && pwd)
+
+# Warn when a font stack the page uses can't render as intended on this
+# machine: no family in it is a loaded web font or installed, so it falls to
+# a generic, and that generic resolves to the wrong kind of face (e.g. serif
+# drawn with a sans). Visual judgements about type are then not trustworthy.
+fontcheck() {
+  ab eval '(() => { const loaded = new Set([...document.fonts].filter(f => f.status === "loaded").map(f => f.family.replace(/["\x27]/g, "")));
+    const stacks = [...new Set([...document.querySelectorAll("body *")].map(e => getComputedStyle(e).fontFamily))];
+    return JSON.stringify({ loaded: [...loaded], stacks }); })()' 2>/dev/null \
+  | python3 -I "$here/fontcheck.py" >&2 || true
+}
+
 case $mode in
-  shot) ab screenshot $full "$out" >/dev/null; echo "$out" ;;
+  audit) fontcheck; ab eval "$(cat "$here/contrast-audit.js")" | sed 's/^"//; s/"$//; s/\\n/\n/g; s/\\"/"/g' ;;
+  shot) fontcheck; ab screenshot $full "$out" >/dev/null; echo "$out" ;;
   text) ab get text body ;;
-  both) ab screenshot $full "$out" >/dev/null; echo "$out"; echo "-----"; ab get text body ;;
+  both) fontcheck; ab screenshot $full "$out" >/dev/null; echo "$out"; echo "-----"; ab get text body ;;
   *) echo "unknown mode: $mode" >&2; exit 2 ;;
 esac

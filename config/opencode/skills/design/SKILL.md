@@ -19,8 +19,14 @@ Files in this skill:
 - `references/playbooks.md`: step-by-step recipes per task type.
 - `references/craft.md`: offline baseline of heuristics, laws, WCAG numbers,
   and type, color, spacing and motion rules. Use it without fetching anything.
-- `scripts/look.sh`: renders any URL in headless Chromium for screenshots and
-  text. Use it for JS-only or bot-protected sites, and for any gallery.
+- `scripts/look.sh`: renders any URL in headless Chromium. `shot` and `both`
+  save a screenshot (plus text), `text` returns the text, and `audit` runs a
+  contrast audit of every visible text element. Each mode except `text` warns
+  when a font stack falls back to the wrong kind of face. Use it for JS-only
+  or bot-protected sites, for any gallery, and for your own UI.
+- `scripts/contrast.py FG BG [FG BG …] [--large|--ui]`: WCAG ratios for
+  colour pairs (hex, rgb, hsl, oklch, alpha). Use it for tokens, mock-ups
+  and canvas designs that `audit` can't read.
 
 ## Source map: where to go for what
 
@@ -83,20 +89,51 @@ are in `references/access.md`.
    pattern you chose and why, the key decisions (layout, type scale, color
    roles, density, radius, motion), and what you deliberately rejected. For
    open-ended visual work, offer 2–3 distinct directions and let the user pick
-   unless they asked you to decide.
+   unless they asked you to decide. When asked for **N versions or
+   variants**, follow the "Generate N variants" playbook: they must differ on
+   real axes, not just rearrange the same parts.
 5. **Build** with the project's existing components and tokens first. If
    there is no system, use shadcn/ui and Radix on React/Tailwind, and the
    platform kit (SwiftUI/HIG, Compose/M3) on native. Cover every state:
    empty, loading, error, partial, overflow and long text, disabled, focus,
    hover, dark mode, narrow and wide viewports.
-6. **Critique visually.** Render and screenshot your result at the target
-   viewports (and `--mobile`, `--dark`). Compare it side by side with the best
-   references. Run the checklist in `references/craft.md` (heuristics, WCAG
-   contrast/target/focus, hierarchy, alignment, spacing rhythm). Fix and
-   re-screenshot. Repeat until it holds up next to the references. Usually 2–3
-   passes.
-7. **Report** what you changed, which references informed what (with links),
-   and anything left unverified.
+6. **Critique: measure, then look.** Render and screenshot your result at
+   the target viewports (and `--mobile`, `--dark`). "Checked by eye" alone
+   does not count. Every time, run the **must-check list** below with tools,
+   compare side by side with the best references, fix, and re-render. Do
+   **at least one fix pass** even for mock-ups; usually 2–3 passes in total.
+   The full checklist is in `references/craft.md`.
+7. **Report** what you changed, which references informed what (each with
+   its link), the must-check results (contrast numbers, what failed and was
+   fixed), and anything left unverified.
+
+### Must-check list (step 6)
+
+1. **Text contrast** ≥ 4.5:1, or ≥ 3:1 for large text (≥24px, or ≥18.66px
+   bold). Include muted, placeholder, helper, footer and legal text: these
+   fail most often. Use `look.sh audit` on a web page, or `contrast.py` on
+   tokens and mock-up colours.
+2. **Non-text contrast** ≥ 3:1 (`contrast.py --ui`) for field borders and
+   underlines, focus rings, toggles, icons that carry meaning, and selected
+   states.
+3. **Fonts actually render.** Heed the `look.sh` font warning. If a face the
+   design depends on did not render, make it render (load the font in the
+   page, or install it) or state plainly that the typography is unverified.
+   Never judge a type-led design from a fallback face.
+4. **Target sizes:** at least 24×24 CSS px on web, 44pt on iOS, 48dp on
+   Android.
+5. **One clear primary action.** Squint at the screenshot: the most
+   important thing is still the most prominent.
+6. **Labels, not placeholders.** Every field has a visible label or an
+   obvious context. A placeholder that only repeats the label is noise.
+7. **States covered or listed as missing:** error, empty, loading, disabled,
+   focus, dark.
+8. **Spacing and alignment:** values on the scale, shared edges line up, and
+   spacing between groups is larger than spacing inside a group.
+9. **Real copy.** No invented legal or marketing text without flagging it,
+   and no scope beyond the request without asking.
+10. **Platform idiom.** It matches the platform's conventions (HIG/M3) or
+    breaks them on purpose, and says so.
 
 Scale the process to the task. For a one-line tweak, look at the current UI,
 make the change and verify it. For "design our onboarding", do the full loop.
@@ -107,8 +144,9 @@ make the change and verify it. For "design our onboarding", do the full loop.
   craft details. Never reproduce another product's logo, brand name,
   illustrations, proprietary imagery or distinctive copy verbatim. Adapt to
   the user's brand and system.
-- **Cite references.** Name the product and link the source page for anything
-  that shaped a decision.
+- **Cite references with links.** Name the product and link the source page
+  for anything that shaped a decision. If a tool returned a URL (`page_url`,
+  `mobbin_url`, a SaaSFrame link), use it. A bare app name is not a citation.
 - **Popular is not proven.** A pattern that recurs across Mobbin is a
   convention, not evidence that it converts. Back claims about effectiveness
   with NN/g or Laws of UX, or say that it is a convention.

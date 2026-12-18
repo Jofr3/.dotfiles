@@ -142,6 +142,6 @@
         tasquesExport
       ];
 
-      wayland.windowManager.niri.settings.binds."Super+Y".spawn = [ "${tasca}/bin/tasca" ];
+      wayland.windowManager.niri.settings.binds."Super+N".spawn = [ "${tasca}/bin/tasca" ];
     };
 }

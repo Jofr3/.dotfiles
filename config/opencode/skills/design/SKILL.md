@@ -81,13 +81,24 @@ are in `references/access.md`.
 2. **Pick 2–4 sources** from the map. Use at least one shipped-product source
    for pattern work. Add a showcase only when the visual bar matters. Add a
    guide whenever there is a usability or accessibility question.
-3. **Research.** Gather **5–10 references across several products**, never one.
-   Look at them (images, not just titles). For each keeper, note the product,
-   the URL, and *what specifically* is worth taking (layout, hierarchy,
-   copy, state handling, a detail). Separate observation from interpretation.
+3. **Research, then write reference notes.** Gather **5–10 references across
+   several products**, never one. Look at them (images, not just titles).
+   Then, before designing anything, **write the notes out** in your reply or
+   in a scratch file, one numbered line per keeper:
+   `R1 · App · link · what it does · what to take or avoid`
+   (for example "R3 · ElevenReader · <url> · controls in a bottom sheet over
+   cover art · take: thumb-reach sheet; avoid: art-heavy top"). Keep 4–8
+   notes, drop references that taught nothing, and include at least one
+   "avoid". Notes you never use later were wasted research. If the search
+   turned up nothing useful, say so and continue from the project and
+   principles.
 4. **Synthesize a direction.** Write a short brief before you code: the
    pattern you chose and why, the key decisions (layout, type scale, color
-   roles, density, radius, motion), and what you deliberately rejected. For
+   roles, density, radius, motion), and what you deliberately rejected.
+   **Each decision names its source:** a note (`R3`), the project (SPEC, a
+   token, an existing feature), a principle (a WCAG criterion, a law, a
+   heuristic), or "own judgement". The report cites these same sources, so
+   the citations are not matched up after the fact. For
    open-ended visual work, offer 2–3 distinct directions and let the user pick
    unless they asked you to decide. When asked for **N versions or
    variants**, follow the "Generate N variants" playbook: they must differ on

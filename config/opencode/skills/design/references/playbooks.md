@@ -45,9 +45,12 @@ explore different answers.
    - **Platform idiom:** strict M3/HIG components compared with a
      brand-custom look.
 3. **Make each variant differ from every other on at least 2 axes.** Write a
-   one-line thesis per variant ("Type-led: an oversized serif statement,
-   controls quiet below") before building. If two theses sound alike, change
-   one.
+   one-line thesis per variant before building, and end it with its sources
+   ("Type-led: an oversized serif statement, controls quiet below · from R1,
+   R4 + paper theme"). Use reference notes, project sources, principles or
+   "own judgement". If two theses sound alike, change one. If no thesis
+   draws on a reference note, the research was wasted: use it, or say why
+   it didn't help.
 4. Make **at least one variant bold** (a direction the user would not have
    thought of), and keep **one close to the current design** as a control.
 5. Hold every variant to the same bar: tokens or a deliberate departure from
@@ -55,8 +58,9 @@ explore different answers.
    contrast.
 6. Render them side by side, run the must-check list on each, fix, and
    re-render.
-7. Present a comparison table: variant, thesis, axes changed, references
-   (linked), trade-offs, and must-check results. Recommend one, with the
+7. Present a comparison table: variant, thesis, axes changed, sources (the
+   same ones the theses named, with reference links), trade-offs, and
+   must-check results. Recommend one, with the
    reason.
 
 Ask before adding things the request did not include, such as new copy,

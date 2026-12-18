@@ -77,8 +77,13 @@ Look at at least two of these:
 ### E · Principles: why, with a citation
 - **Laws of UX:** `https://lawsofux.com/llms.txt`. Pick the 1–3 laws that bear
   on the decision.
-- **NN/g:** `websearch site:nngroup.com <topic>`, then fetch one article.
-  Never guess NN/g URLs.
+- **NN/g:** `websearch "nngroup <topic>"`, **without** the `site:`
+  operator, which returns junk (for example "nngroup social login sign in
+  buttons" finds the login-forms checklist). Fallback: WebFetch a topic page,
+  `https://www.nngroup.com/topic/<topic>/` (`forms`, `visual-design`,
+  `mobile-and-tablet`, `navigation`, `psychology-and-ux`, …; the slugs are
+  listed at `/articles/`), and take article links from it. Then fetch one
+  article. Never guess article URLs.
 - **WCAG:** the Understanding page for any criterion a decision depends on.
 - A principle note says which decision it changed ("E1 Hick: only two
   providers get full-width buttons").

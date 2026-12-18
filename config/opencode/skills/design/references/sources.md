@@ -21,8 +21,10 @@ server · **$** = paid plan needed for full access.
   Topics at `https://www.nngroup.com/topic/<topic>/` (for example
   `visual-design`, `navigation`, `forms`, `mobile-and-tablet`,
   `psychology-and-ux`, `artificial-intelligence`, `heuristic-evaluation`,
-  `ecommerce`, `application-design`). The site search is JS. Use websearch
-  with `site:nngroup.com <topic>` to find articles, then fetch them. There is
+  `ecommerce`, `application-design`; not every word is a topic, for example
+  `/topic/login/` is a 404). The site search is JS. Use
+  `websearch "nngroup <topic>"` **without** `site:` (the `site:` form returns
+  junk), or take article links from a topic page, then fetch them. There is
   no llms.txt. Strip the navigation boilerplate when you read.
 - **Caveats:** courses and reports are paid. Articles are free. Do not invent
   article URLs (NN/g warns that AIs hallucinate them). Find them through

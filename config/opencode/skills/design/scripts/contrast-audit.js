@@ -69,6 +69,37 @@
     row.count++;
     seen.set(key, row);
   }
+  // Placeholder text is not a text node: check it on every visible field.
+  // WCAG 1.4.3 applies to placeholders, which often fail (light grey hints).
+  for (const el of document.querySelectorAll("input[placeholder], textarea[placeholder]")) {
+    const text = el.getAttribute("placeholder").trim();
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    if (!text || r.width === 0 || r.height === 0 || s.visibility === "hidden" || s.display === "none") continue;
+    const ps = getComputedStyle(el, "::placeholder");
+    const bg = bgOf(el);
+    const px = parseFloat(ps.fontSize || s.fontSize);
+    const bold = parseInt(ps.fontWeight || s.fontWeight, 10) >= 700;
+    const large = px >= 24 || (bold && px >= 18.66);
+    const need = large ? 3 : 4.5;
+    let fg = rgba(ps.color);
+    fg[3] *= +(ps.opacity || 1) * +s.opacity;
+    let ratio = null;
+    if (bg) {
+      fg = over(fg, bg);
+      const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      ratio = (a + 0.05) / (b + 0.05);
+    }
+    const key = `ph|${hex(fg)}|${bg ? hex(bg) : "?"}|${large}`;
+    const row = seen.get(key) || {
+      fg: hex(fg), bg: bg ? hex(bg) : "unknown bg", ratio: ratio && +ratio.toFixed(2),
+      size: `${px}px${bold ? " bold" : ""}`, need, count: 0, sample: `[placeholder] ${text.slice(0, 30)}`,
+      disabled: el.disabled,
+    };
+    row.count++;
+    seen.set(key, row);
+  }
+
   const rows = [...seen.values()].sort((a, b) => (a.ratio ?? 0) - (b.ratio ?? 0));
   const fails = rows.filter((r) => r.ratio !== null && r.ratio < r.need && !r.disabled);
   return JSON.stringify({ fails: fails.length, unknown: rows.filter((r) => r.ratio === null).length, rows }, null, 1);

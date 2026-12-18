@@ -154,8 +154,12 @@ Emoji from `config/nix/modules/base/fonts.nix`. macOS-only faces (SF,
 Iowan, Menlo) still fall back to those, and that is expected.
 
 For multi-step browsing (open a gallery, click into an item, scroll),
-use `agent-browser` directly with the same `AGENT_BROWSER_EXECUTABLE_PATH`.
-Run `agent-browser skills get core` for its command guide.
+use `agent-browser` directly. On these machines it is wrapped to use the
+Nix Chromium by default (`config/nix/modules/base/codex.nix`). If it still
+fails with "error while loading shared libraries", the wrapper isn't
+active yet: run
+`export AGENT_BROWSER_EXECUTABLE_PATH=$(nix build nixpkgs#chromium --no-link --print-out-paths)/bin/chromium`
+first. Run `agent-browser skills get core` for its command guide.
 
 Full-page screenshots of long galleries are tall and get downscaled. Prefer
 viewport shots and scroll (`agent-browser scroll down 900`) when detail
@@ -172,11 +176,12 @@ d=$(mktemp -d) && curl -sL "<image-url>" -o "$d/ref.png" && echo "$d/ref.png"
 
 ## 6. Finding pages
 
-Use `websearch` with `site:` to find specific articles and examples, for
-example `site:nngroup.com empty states`,
-`site:land-book.com fintech landing page`,
-`site:fontsinuse.com fintech branding`. Fetch only URLs you have found. Do
-not guess slugs, especially on NN/g.
+Use `websearch` with the source's name as a plain word to find specific
+articles and examples, for example `nngroup empty states`,
+`land-book fintech landing page`, `fontsinuse fintech branding`. The
+`site:` operator often returns login pages and junk from this search
+integration, so avoid it. Fetch only URLs you have found. Do not guess slugs,
+especially on NN/g.
 
 ## Etiquette
 

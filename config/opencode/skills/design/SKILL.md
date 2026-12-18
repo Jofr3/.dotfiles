@@ -92,8 +92,11 @@ are in `references/access.md`.
    the MCP queries in parallel. Budget about 3–5 minutes.
 3. **Write `NOTES.md`. This is a gate: no design file (HTML, CSS, layers,
    code) may be created before it exists.** Put it in a scratch directory,
-   `${TMPDIR:-/tmp}/design-<task>/`, together with the mock-ups. Mock-ups
-   go into the repo only if the user asks. It holds, in this order:
+   `${TMPDIR:-/tmp}/design-<task>/`, together with the other **working
+   files**: scratch HTML, screenshots, contact sheets, build scripts. Working
+   files go into the repo only if the user asks. **The deliverable is
+   different:** it goes wherever the request points (see step 7). It holds,
+   in this order:
    - **Diagnosis** of the current design, if there is one: `D1 …`, `D2 …`
    - **Reference notes**, one line per keeper:
      `R1 · lane · source · link · what it does · take/avoid`
@@ -134,10 +137,18 @@ are in `references/access.md`.
    compare side by side with the best references, fix, and re-render. Do
    **at least one fix pass** even for mock-ups; usually 2–3 passes in total.
    The full checklist is in `references/craft.md`.
-7. **Report** what you changed, which references informed what (each with
-   its link), the **lane coverage** from `NOTES.md` (which lanes gave what,
-   and which gave nothing), the must-check results (contrast numbers, what
-   failed and was fixed), and anything left unverified.
+7. **Deliver, then report.** Put the result where the user will look for it,
+   in the form they asked for. Versions of a frame in a design tool go onto
+   that tool's canvas as frames. A component, screen or style change goes
+   into the code. A mock-up request with no destination stays as HTML, and
+   you give its path and a screenshot. Use the project's own tooling to get
+   there (its editor API, capture or import scripts) and verify the result
+   in place, for example with a screenshot of the canvas or the running app.
+   If the destination is unclear, ask before building. Then **report** what
+   you changed, which references informed what (each with its link), the
+   **lane coverage** from `NOTES.md` (which lanes gave what, and which gave
+   nothing), the must-check results (contrast numbers, what failed and was
+   fixed), and anything left unverified.
 
 ### Must-check list (step 6)
 

@@ -53,6 +53,16 @@ explore different answers.
    it didn't help.
 4. Make **at least one variant bold** (a direction the user would not have
    thought of), and keep **one close to the current design** as a control.
+   **The bold variant does not come from shipped-app conventions.** Mobbin,
+   Pixlpin, SaaSFrame and similar libraries show what is normal, which is the
+   opposite of bold. Base it on one of these instead:
+   - **The product's own identity:** a distinctive feature, interaction or
+     concept turned into the visual. For Lectio, the RSVP focal-letter
+     display or the accent that marks "your place".
+   - **A showcase source:** Awwwards, Recent or Dribbble (one quick
+     `look.sh` pass is enough), adapted to the product.
+   Name which of the two in its thesis. If it ends up as a conventional
+   layout with a different colour, it is not the bold one.
 5. Hold every variant to the same bar: tokens or a deliberate departure from
    them, the must-check list, and real states. A bold variant must still pass
    contrast.

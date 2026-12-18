@@ -151,7 +151,12 @@ are in `references/access.md`.
    spacing between groups is larger than spacing inside a group.
 9. **Real copy.** No invented legal or marketing text without flagging it,
    and no scope beyond the request without asking.
-10. **Platform idiom.** It matches the platform's conventions or breaks them
+10. **Consistent with your own diagnosis.** Re-read the problems you found in
+    the current design (for example "the wrong button leads", "the thumb zone
+    is empty"). Every variant, including the control, must fix each one, or
+    the report must say which variant keeps it and why. A diagnosis that only
+    one variant acts on is a missed fix.
+11. **Platform idiom.** It matches the platform's conventions or breaks them
     on purpose, and says so. When a design claims a platform style ("Material
     3", "native iOS"), **fetch the relevant guideline page** (M3 through
     `look.sh text`, HIG through `….md`) and check sizes, shapes and patterns

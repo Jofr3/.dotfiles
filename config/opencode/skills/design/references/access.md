@@ -20,10 +20,10 @@ session's tool list for these servers:
 Configured globally in `~/.config/opencode/opencode.json`, all signed in
 (checked December 2026):
 
-- **Working (free tier): saasframe, pixlpin, shadcn.** Use these first.
-- **Connected but refusing: mobbin** ("requires a paid plan") **and refero**
-  (`NO_SUBSCRIPTION`). Do not call them unless the user says they upgraded.
-  Use their websites through `look.sh` instead.
+- **Working: mobbin (paid plan), saasframe and pixlpin (free tiers),
+  shadcn.**
+- **Connected but refusing: refero** (`NO_SUBSCRIPTION`). Do not call it
+  unless the user says they upgraded. Use its website through `look.sh`.
 - Nicelydone is not configured. Use `examples.md` and the browser.
 
 In Code Mode, call these as `tools.<server>.<tool>(…)` inside `execute`. Use
@@ -59,8 +59,16 @@ Tools per server:
   `get_add_command_for_items`, `get_project_registries`,
   `get_audit_checklist`. Most of these need a `components.json` in the
   project.
-- **mobbin (paid):** `search_screens`, `search_flows`, `search_sections`,
-  and collections tools.
+- **mobbin:** `search_screens` and `search_flows` (`platform` is required
+  and must be `"ios"` or `"web"`; there is **no Android**, so search iOS for
+  mobile and adapt to Material 3), `search_sections` (website sections),
+  plus collections tools (`list_collections`, `get_collection_contents`,
+  `create_collection`, `save_content`, `add_comment`). Pass the same short
+  `task_intent` on every call in a task. The default `mode: "deep"` scores
+  results for relevance; `"standard"` is faster. **One search returns about
+  20 screens as inline images**, which is heavy on context, so run focused
+  queries, one screen kind each, and use `exclude_screen_ids` to page
+  instead of repeating a search. Limit: 60 requests a minute.
 - **refero (paid):** `refero_search_styles`/`refero_get_style`,
   `refero_search_screens`, `refero_get_screen(_image)`,
   `refero_get_similar_screens`, `refero_search_sections`, `refero_search_websites`,

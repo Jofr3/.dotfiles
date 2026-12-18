@@ -118,13 +118,14 @@ server · **$** = paid plan needed for full access.
 
 ## 3. Shipped-product libraries: "how real products solve it"
 
-### Mobbin: mobbin.com (**MCP configured**, $)
+### Mobbin: mobbin.com (MCP, working on a paid plan)
 - **Strength:** the largest library of real **mobile (iOS/Android) and web**
   screens, **flows** and website **sections**, with more than 600k screens.
   It is the first stop for any app pattern: login, paywall, onboarding,
   settings, checkout, empty states, navigation.
 - **MCP:** endpoint `https://api.mobbin.com/mcp`, OAuth, Pro or Team plan,
-  60 requests a minute. Tools: `search_screens` (single states),
+  60 requests a minute. Searches need `platform: "ios" | "web"`. The MCP has
+  no Android screens, although the website lists some. Tools: `search_screens` (single states),
   `search_flows` (ordered journeys), `search_sections` (website composition:
   hero, pricing, footer), plus `list_collections`,
   `get_collection_contents`, `create_collection`, `save_content` and

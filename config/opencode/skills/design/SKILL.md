@@ -32,9 +32,9 @@ Files in this skill:
 
 | Need | Go first | Then |
 |---|---|---|
-| **Mobile app** screens, flows, patterns (iOS/Android) | Pixlpin (MCP), Mobbin (website via browser) | Refero iOS, Dribbble mobile |
-| **SaaS / web-app product UI** (dashboards, settings, tables, onboarding) | SaaSFrame (MCP), Nicelydone (web) | Refero web apps, Mobbin web, Pixlpin |
-| **Multi-step flows** (signup, checkout, cancel, invite, upgrade) | SaaSFrame `search_flows`, Pixlpin `search_flows` | Nicelydone flows, Mobbin and Refero (web) |
+| **Mobile app** screens, flows, patterns (iOS/Android) | Mobbin (MCP, `platform: "ios"`; adapt for Android with M3) | Pixlpin (MCP, 2 requests a day), Refero iOS (web) |
+| **SaaS / web-app product UI** (dashboards, settings, tables, onboarding) | SaaSFrame (MCP), Mobbin (MCP, `platform: "web"`) | Nicelydone (web), Refero web apps, Pixlpin |
+| **Multi-step flows** (signup, checkout, cancel, invite, upgrade) | Mobbin `search_flows`, SaaSFrame `search_flows` | Pixlpin `search_flows`, Nicelydone and Refero (web) |
 | **Recreate or measure a live site's style** | SaaSFrame `inspect_url` / `export_section` / `get_saas` | `look.sh` and browser devtools |
 | **Visual direction / style** (palette, type, surfaces, mood) | Refero Styles | SaaSFrame `get_saas` (measured tokens), Awwwards, Recent |
 | **Marketing sites / landing pages / sections** | Land-book | SaaSFrame sections, Mobbin sections, Awwwards |
@@ -47,7 +47,7 @@ Files in this skill:
 | **Psychology justification** for a decision | Laws of UX | NN/g |
 | **Accessibility requirements** | WCAG 2.2 | Radix and Apple HIG and M3 accessibility pages |
 | **iOS / macOS / visionOS native conventions** | Apple HIG | Mobbin iOS, Refero iOS |
-| **Android / Material conventions, color roles, tokens** | Material 3 | Mobbin Android |
+| **Android / Material conventions, color roles, tokens** | Material 3 | Pixlpin, Mobbin iOS (adapted) |
 | **Implementing components** (React/Tailwind) | shadcn/ui | Radix Primitives (behavior/a11y), Radix Colors (scales) |
 
 Trust levels matter. **Guides** (NN/g, Laws of UX, WCAG, HIG, M3) say what
@@ -59,15 +59,15 @@ aesthetics, not for UX patterns.
 
 ## Access in one paragraph
 
-MCP servers work for **SaaSFrame, Pixlpin and shadcn** (free tiers). Mobbin
-and Refero are connected but refuse calls on the free plan, so use their
-websites through the browser. Nicelydone is not configured. MCP results carry
+MCP servers work for **Mobbin, SaaSFrame, Pixlpin and shadcn**. Refero is
+connected but refuses calls on the free plan, so use its website through
+the browser. Nicelydone is not configured. MCP results carry
 images and structured metadata, so prefer them when present. Otherwise:
 guides fetch cleanly as markdown (HIG `…/<page>.md`, Radix and shadcn `….md`,
 Laws of UX `Accept: text/markdown`, WCAG Understanding pages and `wcag.json`).
 Galleries fetched as text give you titles and tags only. **To get inspiration
 you have to look at the images**, so use `scripts/look.sh shot <url>` and read
-the PNG. Material 3, Dribbble, Refero and Mobbin web need the browser. Details
+the PNG. Material 3, Dribbble and Refero need the browser. Details
 are in `references/access.md`.
 
 ## Core workflow
@@ -97,6 +97,12 @@ are in `references/access.md`.
    platform kit (SwiftUI/HIG, Compose/M3) on native. Cover every state:
    empty, loading, error, partial, overflow and long text, disabled, focus,
    hover, dark mode, narrow and wide viewports.
+   **Mock-ups and explorations are built as HTML** with the project's real
+   tokens and web fonts (copy the font files next to the HTML and use
+   `@font-face`), even when the destination is a design tool or a native
+   app. HTML renders the same on any machine, `look.sh` can screenshot it,
+   and `look.sh audit` can measure it. Convert to the destination format
+   (canvas layers, Figma, native code) only after it passes the checks.
 6. **Critique: measure, then look.** Render and screenshot your result at
    the target viewports (and `--mobile`, `--dark`). "Checked by eye" alone
    does not count. Every time, run the **must-check list** below with tools,
@@ -111,8 +117,10 @@ are in `references/access.md`.
 
 1. **Text contrast** ≥ 4.5:1, or ≥ 3:1 for large text (≥24px, or ≥18.66px
    bold). Include muted, placeholder, helper, footer and legal text: these
-   fail most often. Use `look.sh audit` on a web page, or `contrast.py` on
-   tokens and mock-up colours.
+   fail most often. Run `look.sh audit` on **every** page or HTML mock-up
+   (serve them with `python3 -m http.server`), not on a few hand-picked
+   pairs. Use `contrast.py` only for colours that aren't in the page as text:
+   tokens, canvas designs, borders, icons.
 2. **Non-text contrast** ≥ 3:1 (`contrast.py --ui`) for field borders and
    underlines, focus rings, toggles, icons that carry meaning, and selected
    states.
@@ -132,8 +140,11 @@ are in `references/access.md`.
    spacing between groups is larger than spacing inside a group.
 9. **Real copy.** No invented legal or marketing text without flagging it,
    and no scope beyond the request without asking.
-10. **Platform idiom.** It matches the platform's conventions (HIG/M3) or
-    breaks them on purpose, and says so.
+10. **Platform idiom.** It matches the platform's conventions or breaks them
+    on purpose, and says so. When a design claims a platform style ("Material
+    3", "native iOS"), **fetch the relevant guideline page** (M3 through
+    `look.sh text`, HIG through `….md`) and check sizes, shapes and patterns
+    against it. Don't rely on memory.
 
 Scale the process to the task. For a one-line tweak, look at the current UI,
 make the change and verify it. For "design our onboarding", do the full loop.

@@ -26,11 +26,7 @@
         unzip
         wget
         jujutsu
-        yazi
         onefetch
-
-        # editors
-        neovim
 
         # development tools
         bun

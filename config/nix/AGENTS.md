@@ -143,9 +143,10 @@ module.
 **Add a hardware module.** `modules/hardware/<name>.nix` writing
 `modules.nixos.<name>`, then list `<name>` in the host's imports.
 
-**Link a config directory from the repo.** Pure symlinks with no other config
-go in `base/dotfiles.nix`; if the program has its own feature file, put the
-symlink there (`fish.nix`, `git.nix`, `niri.nix`).
+**Link a config directory from the repo.** Put the symlink in the program's
+own feature file (for example `base/nvim.nix`, `base/yazi.nix`,
+`base/opencode.nix`, `desktop/herdr-app.nix`), using
+`config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles"`.
 
 **Secrets.** `base/secrets.nix`, plain age, no sops. One file per secret,
 `secrets/<NAME>.age`, encrypted to the age key in `~/.config/age/key.txt`.

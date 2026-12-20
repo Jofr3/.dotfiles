@@ -6,9 +6,6 @@
       home.packages = with pkgs; [
         # editors
         vscode
-        herdr-desktop
-        opencode
-        opencode-desktop
 
         # apps
         dbeaver-bin

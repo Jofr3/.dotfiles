@@ -3,7 +3,8 @@
     "panel": {
       "size": {
         "px": 360.0
-      }
+      },
+      "hidden": false
     },
     "panel-body": {
       "active": "services"

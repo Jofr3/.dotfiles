@@ -5,5 +5,8 @@
   },
   "session": {
     "sidebar": "hide"
+  },
+  "tabs": {
+    "mode": "off"
   }
 }

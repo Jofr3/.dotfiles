@@ -1,0 +1,12 @@
+{
+  services = {
+    displayManager.ly.enable = true;
+    xserver = {
+      enable = true;
+      xkb = {
+        layout = "us";
+        variant = "";
+      };
+    };
+  };
+}

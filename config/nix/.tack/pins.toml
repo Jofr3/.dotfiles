@@ -10,11 +10,6 @@ nixpkgs = "nixpkgs"
 [inputs.nixpkgs]
 url = "github:nixos/nixpkgs/nixos-unstable"
 
-# Pure-builtins default.nix; no upstream flake evaluation needed.
-[inputs.import-tree]
-url = "github:vic/import-tree"
-type = "fetch"
-
 [inputs.home-manager]
 url = "github:nix-community/home-manager"
 

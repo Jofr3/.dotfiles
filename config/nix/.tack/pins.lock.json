@@ -1,7 +1,6 @@
 {
   "$declared": {
     "home-manager": "github:nix-community/home-manager",
-    "import-tree": "github:vic/import-tree",
     "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
     "stylix": "github:nix-community/stylix",
     "tack": "github:manic-systems/tack"
@@ -13,15 +12,6 @@
     "rev": "095fef2f265c3c0da4fe315efba8f8a04495ab34",
     "narHash": "sha256-X6xa6sGA7RnJQuZGbFMC+K+KToWAlBDCCjJXfTwEPsw=",
     "lastModified": 1793193205,
-    "public": true
-  },
-  "import-tree": {
-    "type": "github",
-    "owner": "vic",
-    "repo": "import-tree",
-    "rev": "eb1b52eaecc57f7c136d07ae8a93e724dfecac46",
-    "narHash": "sha256-ljEMTXP/rH0tOvDzc9gzwww6KcHRPRnEHzd9lK48V7s=",
-    "lastModified": 1788467110,
     "public": true
   },
   "nixpkgs": {

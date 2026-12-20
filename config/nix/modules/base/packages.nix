@@ -14,7 +14,6 @@
       home.packages = with pkgs; [
         # cli tools
         claude-code
-        direnv
         eza
         fastfetch
         fd
@@ -22,10 +21,8 @@
         lsof
         ripgrep
         rsync
-        tmux
         unzip
         wget
-        jujutsu
         onefetch
 
         # development tools

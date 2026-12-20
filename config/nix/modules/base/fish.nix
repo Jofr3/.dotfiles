@@ -13,7 +13,6 @@
         EDITOR = "nvim";
         SHELL = lib.getExe config.programs.fish.package;
         XDG_CONFIG_HOME = config.xdg.configHome;
-        PI_ONEPASSWORD_DESKTOP_ACCOUNT = "Jofre Scaricaciottoli Sirvent";
         SSH_AUTH_SOCK = "/home/jofre/.bitwarden-ssh-agent.sock";
       };
       home.sessionPath = [ "${config.home.homeDirectory}/.cargo/bin" ];
@@ -31,9 +30,7 @@
           n = "nvim";
           ff = "fastfetch";
           gg = "onefetch --no-title --no-color-palette";
-          b = "btop";
           co = "npx -y @anthropic-ai/claude-code --chrome";
-          npi = "npx -y @mariozechner/pi-coding-agent";
           cc = "npx -y @anthropic-ai/claude-code";
           op = "opencode";
           sd = "shutdown now";

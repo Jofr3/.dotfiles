@@ -1,6 +1,5 @@
 # Packages not tied to a feature file. GUI applications live in
 # ../desktop/packages.nix, headless extras in ../server/packages.nix.
-{ inputs, ... }:
 {
   # Minimal system-wide set; everything user-facing goes through Home Manager.
   modules.nixos.base =
@@ -14,7 +13,6 @@
     {
       home.packages = with pkgs; [
         # cli tools
-        btop
         claude-code
         direnv
         eza
@@ -29,7 +27,6 @@
         wget
         jujutsu
         yazi
-        inputs.nixpkgs-herdr.legacyPackages.${pkgs.stdenv.hostPlatform.system}.herdr # see .tack/pins.toml
         onefetch
 
         # editors
@@ -54,29 +51,6 @@
         zig
         php
         python315
-
-        # lsp servers
-        # angular-language-server
-        # lua-language-server
-        # markdown-oxide
-        # marksman
-        # nil
-        # typescript-language-server
-        # typos-lsp
-        # vscode-langservers-extracted
-
-        # formatters
-        # blade-formatter
-        # nixfmt
-        # php83Packages.php-cs-fixer
-        # stylua
-
-        # temporary
-        # vtsls
-        # intelephense
-
-        #pi
-        firecrawl-cli
       ];
     };
 }

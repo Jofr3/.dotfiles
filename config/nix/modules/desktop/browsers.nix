@@ -2,7 +2,6 @@
   modules.homeManager.desktop =
     { config, pkgs, ... }:
     let
-      dotfiles = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles";
       chromeJofre = pkgs.writeShellApplication {
         name = "chrome-jofre";
         runtimeInputs = [ pkgs.google-chrome ];
@@ -40,7 +39,5 @@
           "x-scheme-handler/unknown"
         ];
       };
-
-      xdg.configFile.qutebrowser.source = "${dotfiles}/config/qutebrowser";
     };
 }

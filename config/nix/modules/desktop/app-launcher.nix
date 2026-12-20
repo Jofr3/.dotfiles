@@ -19,7 +19,6 @@
           command = "chrome-jofre";
           workspace = "chrome";
         };
-        Kitty = "kitty";
         Thunderbird = {
           command = "thunderbird";
           workspace = "mail";

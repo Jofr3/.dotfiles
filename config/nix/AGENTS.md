@@ -78,7 +78,7 @@ feature".
 ## Managing pins with tack
 
 Inputs live in `.tack/pins.toml` and are locked in `.tack/pins.lock.json`.
-Upstream flake repos (such as `home-manager`, `stylix`, `mult`, `pi`) are
+Upstream flake repos (such as `home-manager`, `stylix`) are
 evaluated natively by `.tack/default.nix`.
 
 - `tack look` / `tack look -v nixpkgs` — inspect available updates and commit logs
@@ -145,7 +145,7 @@ module.
 
 **Link a config directory from the repo.** Pure symlinks with no other config
 go in `base/dotfiles.nix`; if the program has its own feature file, put the
-symlink there (`fish.nix`, `git.nix`, `niri.nix`, `terminals.nix`).
+symlink there (`fish.nix`, `git.nix`, `niri.nix`).
 
 **Secrets.** `base/secrets.nix`, plain age, no sops. One file per secret,
 `secrets/<NAME>.age`, encrypted to the age key in `~/.config/age/key.txt`.

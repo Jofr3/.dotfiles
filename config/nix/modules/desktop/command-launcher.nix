@@ -7,10 +7,6 @@
           command = "fish -c vpn-lsw";
           terminal = true;
         };
-        "system resources" = {
-          command = "btop";
-          terminal = true;
-        };
         screenshot.command = "screenshot-satty";
         "keyboard switch layout".command = "niri msg action switch-layout next";
         "tasques export".command = "tasques-export | wl-copy";

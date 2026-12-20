@@ -1,14 +1,9 @@
 {
   modules.homeManager.desktop =
     {
-      config,
       lib,
-      pkgs,
       ...
     }:
-    let
-      dotfiles = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles";
-    in
     {
       # Stylix's foot target fills in the colour palette and the font; the
       # font is forced back to what this config has always used.
@@ -28,9 +23,5 @@
           mouse.hide-when-typing = "yes";
         };
       };
-
-      home.packages = with pkgs; [ kitty ];
-
-      xdg.configFile.kitty.source = "${dotfiles}/config/kitty";
     };
 }

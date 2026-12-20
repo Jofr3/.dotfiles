@@ -2,7 +2,7 @@
 # To regenerate: `nixos-generate-config --show-hardware-config` and replace
 # the body below.
 {
-  flake.modules.nixos."hosts/nixos-remote" =
+  modules.nixos."hosts/nixos-remote" =
     {
       config,
       lib,

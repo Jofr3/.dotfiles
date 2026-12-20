@@ -2,7 +2,7 @@
 # after 10, and locked before suspend. Any input turns the monitors back on.
 # Only nixos-lsw imports this; the other desktops never go idle on their own.
 {
-  flake.modules.nixos."hosts/nixos-lsw" =
+  modules.nixos."hosts/nixos-lsw" =
     { lib, pkgs, ... }:
     let
       niri = lib.getExe pkgs.niri;

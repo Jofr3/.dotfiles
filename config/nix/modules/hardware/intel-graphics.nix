@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.intel-graphics =
+  modules.nixos.intel-graphics =
     { pkgs, ... }:
     {
       services.xserver.videoDrivers = [ "modesetting" ];

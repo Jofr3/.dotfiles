@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { config, pkgs, ... }:
     let
       dotfiles = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles";

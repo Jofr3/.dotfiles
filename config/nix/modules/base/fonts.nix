@@ -3,7 +3,7 @@
 # monospace, emoji) the way a real device would. Without them fontconfig
 # falls back to a single sans for everything.
 {
-  flake.modules.nixos.base =
+  modules.nixos.base =
     { pkgs, ... }:
     {
       fonts.packages = with pkgs; [

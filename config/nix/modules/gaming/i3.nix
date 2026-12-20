@@ -1,6 +1,6 @@
 # Optional X11 gaming session, alongside the host's usual desktop session.
 {
-  flake.modules.nixos.gaming =
+  modules.nixos.gaming =
     {
       config,
       lib,

@@ -1,0 +1,86 @@
+{
+  "$declared": {
+    "home-manager": "github:nix-community/home-manager",
+    "import-tree": "github:vic/import-tree",
+    "mult": "github:Jofr3/mult",
+    "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
+    "nixpkgs-herdr": "github:nixos/nixpkgs?rev=e158d9ed9b51c98974c5e66e1ba1c9e0255fecaa",
+    "pi": "github:earendil-works/pi/stable",
+    "stylix": "github:nix-community/stylix",
+    "tack": "github:manic-systems/tack"
+  },
+  "home-manager": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "home-manager",
+    "rev": "095fef2f265c3c0da4fe315efba8f8a04495ab34",
+    "narHash": "sha256-X6xa6sGA7RnJQuZGbFMC+K+KToWAlBDCCjJXfTwEPsw=",
+    "lastModified": 1793193205,
+    "public": true
+  },
+  "import-tree": {
+    "type": "github",
+    "owner": "vic",
+    "repo": "import-tree",
+    "rev": "eb1b52eaecc57f7c136d07ae8a93e724dfecac46",
+    "narHash": "sha256-ljEMTXP/rH0tOvDzc9gzwww6KcHRPRnEHzd9lK48V7s=",
+    "lastModified": 1788467110,
+    "public": true
+  },
+  "mult": {
+    "type": "github",
+    "owner": "Jofr3",
+    "repo": "mult",
+    "rev": "c613fb765ca63082125126e776c7bb9be34b0ade",
+    "narHash": "sha256-CTdfW+XSt3UhWvs0ZKOj8NFceDSa8SpYfd9wu4L4UcE=",
+    "lastModified": 1789385928,
+    "public": true
+  },
+  "nixpkgs": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixpkgs",
+    "rev": "d4f25a3e562008648d45bcf2d70bcc7422cad84e",
+    "narHash": "sha256-x9sADJvoVG0L6RejZB+/BB4YiGZFBZrfTlhF4uBq1tQ=",
+    "lastModified": 1794386569,
+    "public": true
+  },
+  "nixpkgs-herdr": {
+    "type": "github",
+    "owner": "nixos",
+    "repo": "nixpkgs",
+    "rev": "e158d9ed9b51c98974c5e66e1ba1c9e0255fecaa",
+    "narHash": "sha256-hKlVl12B1dF0Q5vd9dY3lIJM5mFGWYSlXwSLAqHZ1+s=",
+    "lastModified": 1790463110,
+    "public": true
+  },
+  "pi": {
+    "type": "github",
+    "owner": "earendil-works",
+    "repo": "pi",
+    "rev": "abe508e1b89912adde45528136c3221eb69acdd7",
+    "narHash": "sha256-lwjspkMGrW+8Fl/yBEDEFsHZJA57OKOhmVQmi6zfej4=",
+    "lastModified": 1791408813,
+    "public": true
+  },
+  "stylix": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "stylix",
+    "rev": "3e27b6c499e507df6e3bb8eca3614f5c95e28140",
+    "narHash": "sha256-2pkE97wOXAYIn2/Nhs9y+iR0qVT+g/3UtukXdkywxXc=",
+    "lastModified": 1792920263,
+    "public": true
+  },
+  "tack": {
+    "type": "github",
+    "owner": "manic-systems",
+    "repo": "tack",
+    "rev": "393ed432b3321a44a87e8a588552b51d5dad8f6e",
+    "narHash": "sha256-CUECELH3ty3Imlmbt88IC+ZkUxHPyd3FHuN9WWG4P+c=",
+    "lastModified": 1795730888,
+    "public": true,
+    "tag": "v2.0.0",
+    "version": "2.0.0"
+  }
+}

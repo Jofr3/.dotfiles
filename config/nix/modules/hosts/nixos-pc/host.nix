@@ -1,8 +1,8 @@
-# Desktop tower.  sudo nixos-rebuild switch --flake .#nixos-pc
+# Desktop tower.  sudo nixos-rebuild switch -f . -A nixosConfigurations.nixos-pc
 { config, ... }:
 {
-  flake.modules.nixos."hosts/nixos-pc" = {
-    imports = with config.flake.modules.nixos; [
+  modules.nixos."hosts/nixos-pc" = {
+    imports = with config.modules.nixos; [
       desktop
       amdgpu
       gaming

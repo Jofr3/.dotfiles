@@ -1,8 +1,8 @@
-# Personal laptop.  sudo nixos-rebuild switch --flake .#nixos
+# Personal laptop.  sudo nixos-rebuild switch -f . -A nixosConfigurations.nixos
 { config, ... }:
 {
-  flake.modules.nixos."hosts/nixos" = {
-    imports = with config.flake.modules.nixos; [
+  modules.nixos."hosts/nixos" = {
+    imports = with config.modules.nixos; [
       desktop
       nvidia
     ];

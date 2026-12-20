@@ -2,7 +2,7 @@
 # this address, so it must not move when the router's lease table does.
 # Reserve 192.168.1.138 on the router too, or exclude it from the DHCP pool.
 {
-  flake.modules.nixos."hosts/nixos-remote".networking = {
+  modules.nixos."hosts/nixos-remote".networking = {
     useDHCP = false;
 
     interfaces.enp0s31f6 = {

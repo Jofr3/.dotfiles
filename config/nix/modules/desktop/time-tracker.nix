@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { pkgs, ... }:
     let
       projects = [

@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     { pkgs, ... }:
     {
       home.packages = [ pkgs.fzf ];

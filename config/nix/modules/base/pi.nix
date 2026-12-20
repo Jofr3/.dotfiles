@@ -1,6 +1,6 @@
 { inputs, ... }:
 {
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     {
       config,
       lib,

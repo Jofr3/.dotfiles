@@ -2,7 +2,7 @@
 # To regenerate: `nixos-generate-config --show-hardware-config` and replace
 # the body below (keep the hand-written swap, audio and firmware bits).
 {
-  flake.modules.nixos."hosts/nixos-lsw" =
+  modules.nixos."hosts/nixos-lsw" =
     {
       config,
       lib,

@@ -2,7 +2,7 @@
 # home-manager user, so the GTK/cursor bits below only add what it leaves out.
 { inputs, ... }:
 {
-  flake.modules.nixos.desktop =
+  modules.nixos.desktop =
     { pkgs, ... }:
     {
       imports = [ inputs.stylix.nixosModules.stylix ];
@@ -20,7 +20,7 @@
       };
     };
 
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { pkgs, ... }:
     {
       home.pointerCursor.enable = true;

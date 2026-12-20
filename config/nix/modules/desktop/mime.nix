@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager.desktop.xdg.mimeApps = {
+  modules.homeManager.desktop.xdg.mimeApps = {
     enable = true;
     defaultApplications = {
       "text/html" = "google-chrome-jofre.desktop";

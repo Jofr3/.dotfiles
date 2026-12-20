@@ -1,8 +1,8 @@
-# Work laptop.  sudo nixos-rebuild switch --flake .#nixos-lsw
+# Work laptop.  sudo nixos-rebuild switch -f . -A nixosConfigurations.nixos-lsw
 { config, ... }:
 {
-  flake.modules.nixos."hosts/nixos-lsw" = {
-    imports = with config.flake.modules.nixos; [
+  modules.nixos."hosts/nixos-lsw" = {
+    imports = with config.modules.nixos; [
       desktop
       intel-graphics
     ];

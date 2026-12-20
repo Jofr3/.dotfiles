@@ -6,7 +6,7 @@
 # The daemon just idles until then, so this is harmless on machines that
 # never join.
 {
-  flake.modules.nixos.base.services.tailscale = {
+  modules.nixos.base.services.tailscale = {
     enable = true;
     openFirewall = true; # UDP 41641, for direct peer connections instead of relaying
   };
@@ -15,14 +15,14 @@
   # answers on) resolve only if tailscaled can register its resolver. Without
   # resolved it rewrites /etc/resolv.conf itself and loses to whatever else
   # manages that file; with it, only tailnet names go to 100.100.100.100.
-  flake.modules.nixos.base.services.resolved.enable = true;
+  modules.nixos.base.services.resolved.enable = true;
 
   # Only the server accepts connections *over* the tailnet. Anything arriving
   # there is already authenticated by WireGuard, so it skips the firewall
   # entirely -- that is what makes a dev server on 5173/3000/whatever reachable
   # remotely without punching a hole per port. Desktops only need to reach
   # out; add the same lines under `desktop` to connect *to* one of them.
-  flake.modules.nixos.server.networking.firewall = {
+  modules.nixos.server.networking.firewall = {
     trustedInterfaces = [ "tailscale0" ];
 
     # Strict reverse-path filtering drops return traffic when this machine

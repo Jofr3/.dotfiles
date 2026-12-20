@@ -1,9 +1,9 @@
 # Client side: agent plus the host list. The server side (sshd) lives in
 # ../server/openssh.nix.
 {
-  flake.modules.nixos.base.programs.ssh.startAgent = true;
+  modules.nixos.base.programs.ssh.startAgent = true;
 
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     { config, ... }:
     let
       sshKeyPath = "${config.home.homeDirectory}/.ssh/keys/jofre_key.pem";

@@ -1,6 +1,6 @@
 # Headless extras on top of ../base/packages.nix.
 {
-  flake.modules.nixos.server =
+  modules.nixos.server =
     { pkgs, ... }:
     {
       environment.systemPackages = with pkgs; [
@@ -11,7 +11,7 @@
       ];
     };
 
-  flake.modules.homeManager.server =
+  modules.homeManager.server =
     { pkgs, ... }:
     {
       home.packages = with pkgs; [

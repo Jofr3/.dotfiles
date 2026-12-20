@@ -2,6 +2,6 @@
 # exactly one of them (never `base` directly, so nothing is imported twice).
 { config, ... }:
 {
-  flake.modules.nixos.desktop.imports = [ config.flake.modules.nixos.base ];
-  flake.modules.nixos.server.imports = [ config.flake.modules.nixos.base ];
+  modules.nixos.desktop.imports = [ config.modules.nixos.base ];
+  modules.nixos.server.imports = [ config.modules.nixos.base ];
 }

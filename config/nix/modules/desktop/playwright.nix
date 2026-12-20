@@ -1,6 +1,6 @@
 # One system-wide set of Playwright browsers instead of a download per project.
 {
-  flake.modules.nixos.desktop =
+  modules.nixos.desktop =
     { pkgs, ... }:
     {
       environment.systemPackages = with pkgs; [ playwright-driver.browsers ];

@@ -1,7 +1,7 @@
 {
-  flake.modules.nixos.desktop.hardware.bluetooth.enable = true;
+  modules.nixos.desktop.hardware.bluetooth.enable = true;
 
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { pkgs, ... }:
     {
       home.packages = [ pkgs.overskride ];

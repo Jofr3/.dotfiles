@@ -2,7 +2,7 @@
 # caches, OAuth token, downloaded binaries); only the editable config files
 # are linked from the repo.
 {
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     { config, pkgs, ... }:
     let
       dotfiles = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles";

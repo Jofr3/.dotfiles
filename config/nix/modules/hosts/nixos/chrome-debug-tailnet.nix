@@ -10,7 +10,7 @@
 # Tailscale persists serve settings itself; ExecStop clears the forward when
 # the unit stops or this file is removed.
 {
-  flake.modules.nixos."hosts/nixos" =
+  modules.nixos."hosts/nixos" =
     { config, lib, ... }:
     let
       ts = lib.getExe config.services.tailscale.package;

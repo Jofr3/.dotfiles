@@ -1,6 +1,6 @@
 # GUI applications not tied to a feature file, on top of ../base/packages.nix.
 {
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { pkgs, ... }:
     {
       home.packages = with pkgs; [

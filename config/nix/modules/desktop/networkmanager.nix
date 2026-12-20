@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.desktop = {
+  modules.nixos.desktop = {
     networking.networkmanager.enable = true;
     users.users.jofre.extraGroups = [ "networkmanager" ];
   };

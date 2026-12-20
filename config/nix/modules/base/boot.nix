@@ -1,3 +1,3 @@
 {
-  flake.modules.nixos.base.boot.loader.systemd-boot.enable = true;
+  modules.nixos.base.boot.loader.systemd-boot.enable = true;
 }

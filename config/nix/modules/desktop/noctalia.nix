@@ -1,9 +1,9 @@
 # A transient hardware island for Niri. Noctalia only owns this surface and
 # the volume/brightness OSDs; the rest of the desktop stays compositor-native.
 {
-  flake.modules.nixos.desktop.programs.noctalia.enable = true;
+  modules.nixos.desktop.programs.noctalia.enable = true;
 
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     {
       config,
       lib,

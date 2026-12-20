@@ -3,7 +3,7 @@
 # restored by `nix run .#rebuild`. Activation decrypts every secret into
 # ~/.local/state/secrets/<NAME> (mode 600); edit one with `secret-edit NAME`.
 {
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     {
       config,
       lib,

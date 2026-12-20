@@ -1,6 +1,6 @@
 # Never let a headless machine sleep or react to a lid.
 {
-  flake.modules.nixos.server = {
+  modules.nixos.server = {
     services.logind.settings.Login = {
       HandleLidSwitch = "ignore";
       HandleLidSwitchExternalPower = "ignore";

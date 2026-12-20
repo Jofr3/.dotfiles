@@ -2,10 +2,10 @@
 # counterpart, so a feature file can contribute to both sides under one name.
 { config, inputs, ... }:
 let
-  hm = config.flake.modules.homeManager;
+  hm = config.modules.homeManager;
 in
 {
-  flake.modules.nixos.base =
+  modules.nixos.base =
     { pkgs, ... }:
     {
       imports = [ inputs.home-manager.nixosModules.home-manager ];
@@ -22,6 +22,6 @@ in
       };
     };
 
-  flake.modules.nixos.desktop.home-manager.users.jofre.imports = [ hm.desktop ];
-  flake.modules.nixos.server.home-manager.users.jofre.imports = [ hm.server ];
+  modules.nixos.desktop.home-manager.users.jofre.imports = [ hm.desktop ];
+  modules.nixos.server.home-manager.users.jofre.imports = [ hm.server ];
 }

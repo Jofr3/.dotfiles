@@ -1,3 +1,3 @@
 {
-  flake.modules.homeManager.base.programs.bash.enable = true;
+  modules.homeManager.base.programs.bash.enable = true;
 }

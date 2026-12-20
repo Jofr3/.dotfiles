@@ -2,7 +2,7 @@
 # without a rebuild. Programs such as terminals and browsers link their config
 # from their own feature file.
 {
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     { config, ... }:
     let
       dotfiles = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles";

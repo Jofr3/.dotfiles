@@ -1,11 +1,11 @@
 {
-  flake.modules.nixos.base =
+  modules.nixos.base =
     { pkgs, ... }:
     {
       environment.systemPackages = [ pkgs.git ];
     };
 
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     {
       config,
       lib,

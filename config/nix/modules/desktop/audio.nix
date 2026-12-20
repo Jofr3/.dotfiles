@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.desktop = {
+  modules.nixos.desktop = {
     security.rtkit.enable = true;
 
     services.pipewire = {
@@ -13,7 +13,7 @@
     users.users.jofre.extraGroups = [ "audio" ];
   };
 
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { pkgs, ... }:
     {
       home.packages = with pkgs; [

@@ -1,10 +1,10 @@
 {
-  flake.modules.nixos.base = {
+  modules.nixos.base = {
     virtualisation.docker.enable = false;
     users.users.jofre.extraGroups = [ "docker" ];
   };
 
-  flake.modules.homeManager.base = { pkgs, ... }: {
+  modules.homeManager.base = { pkgs, ... }: {
     home.packages = [ pkgs.docker-compose ];
   };
 }

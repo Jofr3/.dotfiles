@@ -3,7 +3,7 @@
 # (arete, ccbergueda, concurs_formatges_lactium, gesame, petit_mon_ecologic,
 # visat) have no SSH access and are left out.
 {
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     { config, lib, ... }:
     let
       keys = "${config.home.homeDirectory}/.ssh/keys";

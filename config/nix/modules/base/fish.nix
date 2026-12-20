@@ -1,12 +1,12 @@
 {
-  flake.modules.nixos.base =
+  modules.nixos.base =
     { pkgs, ... }:
     {
       programs.fish.enable = true;
       users.users.jofre.shell = pkgs.fish;
     };
 
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     { config, lib, ... }:
     {
       home.sessionVariables = {
@@ -39,7 +39,7 @@
           sd = "shutdown now";
           rb = "sudo reboot now";
           p = "sudo lsof -i -P -n";
-          nr = "nix run ${config.home.homeDirectory}/.dotfiles/config/nix#rebuild";
+          nr = "nix run -f ${config.home.homeDirectory}/.dotfiles/config/nix rebuild";
           ls = "exa --icons --group-directories-first";
           lt = "exa --tree --level=4 --icons --group-directories-first";
           grep = "grep --color='auto'";
@@ -72,7 +72,7 @@
     };
 
   # Headless hosts do not load Stylix; keep the existing Fish syntax colors.
-  flake.modules.homeManager.server.programs.fish.shellInit = ''
+  modules.homeManager.server.programs.fish.shellInit = ''
     set -g fish_color_autosuggestion 6e6a86
     set -g fish_color_cancel -r
     set -g fish_color_command green

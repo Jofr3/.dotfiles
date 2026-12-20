@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.nvidia =
+  modules.nixos.nvidia =
     { config, pkgs, ... }:
     {
       services.xserver.videoDrivers = [ "nvidia" ];

@@ -1,7 +1,7 @@
 # Run unpatched dynamically linked binaries (downloaded toolchains, npm
 # native modules, ...).
 {
-  flake.modules.nixos.base =
+  modules.nixos.base =
     { pkgs, ... }:
     {
       programs.nix-ld = {

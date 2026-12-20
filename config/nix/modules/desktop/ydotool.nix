@@ -7,12 +7,12 @@
 # Shift, which neither layout has. Keybindings are written as Super+, not
 # Mod+, so they are unaffected.
 {
-  flake.modules.nixos.desktop = {
+  modules.nixos.desktop = {
     programs.ydotool.enable = true;
     users.users.jofre.extraGroups = [ "ydotool" ];
   };
 
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { pkgs, lib, ... }:
     let
       # Talks to ydotoold's socket directly (raw input_event datagrams), which

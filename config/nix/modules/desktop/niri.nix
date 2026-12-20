@@ -1,11 +1,11 @@
 {
-  flake.modules.nixos.desktop = {
+  modules.nixos.desktop = {
     programs.niri.enable = true;
 
     services.gnome.gcr-ssh-agent.enable = false;
   };
 
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     {
       config,
       osConfig,

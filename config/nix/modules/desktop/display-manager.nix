@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.desktop.services = {
+  modules.nixos.desktop.services = {
     displayManager.ly.enable = true;
     xserver = {
       enable = true;

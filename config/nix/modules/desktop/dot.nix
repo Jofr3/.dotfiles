@@ -1,12 +1,11 @@
-{ inputs, ... }:
 let
   image = builtins.path {
-    path = inputs.self + "/other/dot.png";
+    path = ../../other/dot.png;
     name = "dot.png";
   };
 in
 {
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     { pkgs, ... }:
     let
       dot = pkgs.writeShellApplication {

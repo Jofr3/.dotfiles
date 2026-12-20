@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.amdgpu = {
+  modules.nixos.amdgpu = {
     services.xserver.videoDrivers = [ "amdgpu" ];
 
     hardware.graphics = {

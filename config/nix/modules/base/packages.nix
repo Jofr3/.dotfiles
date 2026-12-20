@@ -3,13 +3,13 @@
 { inputs, ... }:
 {
   # Minimal system-wide set; everything user-facing goes through Home Manager.
-  flake.modules.nixos.base =
+  modules.nixos.base =
     { pkgs, ... }:
     {
       environment.systemPackages = [ pkgs.vim ];
     };
 
-  flake.modules.homeManager.base =
+  modules.homeManager.base =
     { pkgs, ... }:
     {
       home.packages = with pkgs; [
@@ -29,7 +29,7 @@
         wget
         jujutsu
         yazi
-        inputs.nixpkgs-herdr.legacyPackages.${pkgs.stdenv.hostPlatform.system}.herdr # see flake.nix
+        inputs.nixpkgs-herdr.legacyPackages.${pkgs.stdenv.hostPlatform.system}.herdr # see .tack/pins.toml
         onefetch
 
         # editors

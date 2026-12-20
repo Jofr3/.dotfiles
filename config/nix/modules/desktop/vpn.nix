@@ -3,7 +3,7 @@
   # which systemd-resolved (base/tailscale.nix) ignores. pppd runs ip-up as
   # root once the link is up; for the ateinsa tunnel (tagged via ipparam) it
   # routes the company domains to the office DNS servers.
-  flake.modules.nixos.desktop =
+  modules.nixos.desktop =
     { config, ... }:
     {
       environment.etc."ppp/ip-up" = {
@@ -19,7 +19,7 @@
       };
     };
 
-  flake.modules.homeManager.desktop =
+  modules.homeManager.desktop =
     {
       config,
       lib,

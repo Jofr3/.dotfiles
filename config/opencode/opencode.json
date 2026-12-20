@@ -27,13 +27,20 @@
           "mcp"
         ]
       },
-      "chrome-devtools": {
+      "chrome-laptop": {
         "type": "local",
         "command": [
-          "npx",
-          "-y",
-          "chrome-devtools-mcp@latest",
-          "--browserUrl=http://127.0.0.1:9222"
+          "sh",
+          "-c",
+          "exec npx -y chrome-devtools-mcp@latest --browserUrl=\"http://$(tailscale ip -4 nixos):9222\""
+        ]
+      },
+      "chrome": {
+        "type": "local",
+        "command": [
+          "sh",
+          "-c",
+          "exec npx -y chrome-devtools-mcp@latest --headless --isolated --executablePath=\"$(command -v google-chrome-stable)\""
         ]
       }
     }

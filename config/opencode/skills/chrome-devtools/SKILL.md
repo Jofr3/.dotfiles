@@ -9,11 +9,12 @@ Bundles the official skills from https://github.com/ChromeDevTools/chrome-devtoo
 
 ## Local setup
 
-- Server config: `~/.config/opencode/opencode.json` -> `mcp.servers.chrome-devtools` (symlinked from `~/.dotfiles/config/opencode`).
-- It connects to the user's **running, everyday Chrome** via `--browserUrl=http://127.0.0.1:9222` (the debug port is set in `~/.dotfiles/config/nix/modules/desktop/browsers.nix`). It does not launch a browser, so Chrome must be open.
-- The pages are the user's real tabs with their logged-in sessions. Prefer `new_page` for your own work, don't navigate, close or type into existing tabs unless asked, and use `new_page` with an `isolatedContext` when you need a clean state.
+- Server config: `~/.config/opencode/opencode.json` -> `mcp.servers` (symlinked from `~/.dotfiles/config/opencode`). There are two servers:
+  - **`chrome-laptop`** attaches to the user's **running, everyday Chrome** on the laptop (tailnet host `nixos`) via `--browserUrl=http://$(tailscale ip -4 nixos):9222`. The debug port is set in `~/.dotfiles/config/nix/modules/desktop/browsers.nix` and forwarded onto the tailnet by `modules/hosts/nixos/chrome-debug-tailnet.nix`. It does not launch a browser, so Chrome must be open on the laptop (launched as `chrome-jofre`).
+  - **`chrome`** launches its own headless Chrome (`--headless --isolated`, temporary profile) on whatever machine OpenCode runs on. Use it for your own testing, screenshots and anything that needs no logged-in session. Default to this one unless the task needs the user's browser or the user asks for it.
+- On `chrome-laptop`, the pages are the user's real tabs with their logged-in sessions. Prefer `new_page` for your own work, don't navigate, close or type into existing tabs unless asked, and use `new_page` with an `isolatedContext` when you need a clean state.
 - Optional tool categories (`--categoryExtensions`, `--memoryDebugging`, `--categoryNetworkMocks`, ...) are off. If a guide needs one, tell the user which flag to add to the config; OpenCode must be restarted afterwards.
-- In OpenCode Code Mode, call tools as `tools["chrome-devtools"].<tool>({...})` inside `execute`.
+- In OpenCode Code Mode, call tools as `tools["chrome-laptop"].<tool>({...})` or `tools["chrome"].<tool>({...})` inside `execute`.
 
 ## Topic guides (load on demand)
 
@@ -32,7 +33,7 @@ Paths in each guide (e.g. `references/...`) are relative to that guide's folder.
 
 ## Core Concepts
 
-**Browser lifecycle**: Upstream default is to launch Chrome on the first tool call with a persistent profile; this setup instead attaches to the user's running Chrome (see "Local setup"). Configure via CLI args in the MCP server configuration: `npx chrome-devtools-mcp@latest --help`.
+**Browser lifecycle**: Upstream default is to launch Chrome on the first tool call with a persistent profile; here `chrome` launches a headless one with a temporary profile and `chrome-laptop` attaches to the user's running Chrome (see "Local setup"). Configure via CLI args in the MCP server configuration: `npx chrome-devtools-mcp@latest --help`.
 Additional tooling can be enabled by providing the following flags:
 
 - For extension tooling, use the `--categoryExtensions` flag.

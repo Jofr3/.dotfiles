@@ -24,6 +24,7 @@
     ../modules/nix-ld.nix
     ../modules/nix.nix
     ../modules/nvim.nix
+    ../modules/opencode.nix
     ../modules/oomd.nix
     ../modules/packages-base.nix
     ../modules/secrets.nix
@@ -46,16 +47,6 @@
     ../modules/openssh.nix
     ../modules/packages-server.nix
   ];
-
-  # Only link opencode config; the package is not installed on server.
-  home-manager.users.jofre =
-    { config, ... }:
-    let
-      dotfiles = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles";
-    in
-    {
-      xdg.configFile.opencode.source = "${dotfiles}/config/opencode";
-    };
 
   # Static addressing. The box hands out its own services on this address, so it
   # must not move when the router's lease table does. Reserve 192.168.1.138 on
